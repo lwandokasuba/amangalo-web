@@ -39,6 +39,7 @@ export function RegisterForm(): JSX.Element {
   const [postalCode, setPostalCode] = useState<string>();
   const [dateOfBirth, setDateOfBirth] = useState<string>();
   const [showPassword, setShowPassword] = useState<boolean>(false);
+  const [disableButton, setDisableButton] = useState<boolean>(true);
   const {
     login,
     loadingCurrentUser,
@@ -61,6 +62,12 @@ export function RegisterForm(): JSX.Element {
 
   const { dataClient } = useData();
 
+  useEffect(() => {
+    if (dataClient && email && password && firstName && lastName && dateOfBirth) {
+      setDisableButton(false);
+    }
+  }, [dataClient, email, password, firstName, lastName, dateOfBirth]);
+
   const handleSignUp = (e: { preventDefault: () => void }): void => {
     e.preventDefault();
     if (dataClient && email && password && firstName && lastName && dateOfBirth) {
@@ -80,6 +87,7 @@ export function RegisterForm(): JSX.Element {
         country,
         postalCode,
         dateOfBirth: parseInt(dateOfBirth, 10),
+        password,
       })
         .then(() => {
           login(email, password);
@@ -290,8 +298,9 @@ export function RegisterForm(): JSX.Element {
               variant="contained"
               color="primary"
               onClick={handleSignUp}
+              disabled={disableButton}
             >
-              Log In
+              Register
             </Button>
           </form>
           <Grid>

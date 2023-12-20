@@ -11,7 +11,7 @@ import { Container } from '@mui/material';
 export function Footer() {
   return (
     <footer style={{
-      position: 'absolute',
+      position: 'relative',
       bottom: 0,
       width: '100%',
       height: '60px',

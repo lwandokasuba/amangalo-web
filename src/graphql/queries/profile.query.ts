@@ -21,7 +21,7 @@ export function getProfiles({ client }: ApolloClientFunctionProps) {
 export const GET_PROFILE_BY_UID = gql`
   ${PROFILE_FIELDS}
   query GetProfileByUid($uid: ID!) {
-    profile(uid: $uid) {
+    profileByUid(uid: $uid) {
       ...ProfileFields
     }
   }
@@ -32,7 +32,7 @@ export interface GetProfileByUidProps extends ApolloClientFunctionProps {
 }
 
 export function getProfileByUid({ client, uid }: GetProfileByUidProps) {
-  return client.watchQuery<{ profile: ProfileType }>({
+  return client.watchQuery<{ profileByUid: ProfileType }>({
     query: GET_PROFILE_BY_UID,
     variables: {
       uid,
