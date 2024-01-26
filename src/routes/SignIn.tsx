@@ -19,7 +19,9 @@ export default function SignIn() {
   const [continueWithEmail, setContinueWithEmail] = React.useState<boolean>(false);
   const [showPassword, setShowPassword] = React.useState<boolean>(false);
   const [error, setError] = React.useState<string>();
-  const { login, setLoadingCurrentUser, currentUser } = useAuth();
+  const {
+    login, setLoadingCurrentUser, currentUser, continueWithGoogleRedirect,
+  } = useAuth();
   const navigate = useNavigate();
 
   const handleClickShowPassword = (): void => {
@@ -39,6 +41,7 @@ export default function SignIn() {
       direction="column"
       justifyContent="center"
       alignItems="center"
+      spacing={1}
     >
       <Grid item xs={12}>
         <Heading>
@@ -149,7 +152,17 @@ export default function SignIn() {
         </Divider>
       </Grid>
       <Grid item xs={12}>
-        <AmaRoundedButton startIcon={<GoogleIcon sx={{ color: AmaColors.primary }} />}>
+        <AmaRoundedButton
+          onClick={() => {
+            setLoadingCurrentUser(true);
+            continueWithGoogleRedirect();
+          }}
+          startIcon={(
+            <GoogleIcon
+              sx={{ color: AmaColors.primary }}
+            />
+)}
+        >
           Continue with google
         </AmaRoundedButton>
       </Grid>
