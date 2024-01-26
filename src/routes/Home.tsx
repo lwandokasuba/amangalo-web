@@ -38,7 +38,7 @@ export default function Home() {
               </Paragraph>
             </Grid>
             <Grid item xs={12}>
-              <AmaRoundedButton>
+              <AmaRoundedButton href="/login">
                 Get Started
               </AmaRoundedButton>
             </Grid>

@@ -1,27 +1,23 @@
 import React, { useEffect, useState } from 'react';
 import {
-  Avatar,
-  Button,
-  CssBaseline,
   TextField,
   Typography,
   Container,
-  Toolbar,
   Grid,
   Link,
   InputAdornment,
   IconButton,
-  Paper,
+  Toolbar,
+  Box,
 } from '@mui/material';
-import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
 import Visibility from '@mui/icons-material/Visibility';
 import VisibilityOff from '@mui/icons-material/VisibilityOff';
-// import { Loading } from '../Loading'
 import { useNavigate } from 'react-router-dom';
 import { useAuth, useData } from '../../context';
-import { LinearLoading } from '../LinearLoading';
 import { DatePicker } from '../DatePicker';
 import { createProfile } from '../../graphql';
+// eslint-disable-next-line import/no-cycle
+import { AmaRoundedButton, Heading, SubHeading } from '../AmaTypography';
 
 export function RegisterForm(): JSX.Element {
   const [email, setEmail] = useState<string>();
@@ -42,7 +38,6 @@ export function RegisterForm(): JSX.Element {
   const [disableButton, setDisableButton] = useState<boolean>(true);
   const {
     login,
-    loadingCurrentUser,
     setLoadingCurrentUser,
     errors,
     setErrors,
@@ -106,210 +101,268 @@ export function RegisterForm(): JSX.Element {
   }, [currentUser]);
 
   return (
-    <Container component="main" maxWidth="sm">
-      <CssBaseline />
+    <Container>
       <Toolbar />
-      <Paper>
-        <LinearLoading activate={loadingCurrentUser} />
-        <Grid
-          container
-          sx={{
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            padding: 6,
-          }}
-        >
-          <Avatar sx={{ bgcolor: 'primary.main' }}>
-            <LockOutlinedIcon />
-          </Avatar>
-          <Typography component="h1" variant="h5">
-            Register
-          </Typography>
-          <Typography variant="body2" color="error">
+      <Toolbar />
+      <Grid
+        container
+        direction="row"
+        justifyContent="center"
+        alignItems="flex-start"
+        spacing={1}
+      >
+        <Grid item xs={12}>
+          <Heading align="center">
+            Welcome
+          </Heading>
+        </Grid>
+        <Grid item xs={12}>
+          <SubHeading align="center">
+            Sign up for an account to continue
+          </SubHeading>
+        </Grid>
+        <Box m={1} />
+        {errors && (
+        <Grid item xs={12}>
+          <Typography color="error">
             {errors?.message}
           </Typography>
-          <form noValidate>
-            <TextField
-              variant="outlined"
-              margin="normal"
-              required
-              fullWidth
-              id="firstName"
-              name="firstName"
-              placeholder="First Name"
-              autoComplete="firstName"
-              autoFocus
-              onChange={(e) => setFirstName(e.target.value)}
-            />
-            <TextField
-              variant="outlined"
-              margin="normal"
-              fullWidth
-              id="middleName"
-              name="middleName"
-              placeholder="Middle Name"
-              autoComplete="middleName"
-              autoFocus
-              onChange={(e) => setMiddleName(e.target.value)}
-            />
-            <TextField
-              variant="outlined"
-              margin="normal"
-              required
-              fullWidth
-              id="lastName"
-              name="lastName"
-              placeholder="Last Name"
-              autoComplete="lastName"
-              autoFocus
-              onChange={(e) => setLastName(e.target.value)}
-            />
-            <TextField
-              variant="outlined"
-              margin="normal"
-              fullWidth
-              id="phone1"
-              name="phone1"
-              placeholder="Phone 1"
-              autoComplete="phone1"
-              autoFocus
-              onChange={(e) => setPhone(e.target.value)}
-            />
-            <TextField
-              variant="outlined"
-              margin="normal"
-              fullWidth
-              id="phone2"
-              name="phone2"
-              placeholder="Phone 2"
-              autoComplete="phone2"
-              autoFocus
-              onChange={(e) => setPhone2(e.target.value)}
-            />
-            <TextField
-              type="email"
-              variant="outlined"
-              margin="normal"
-              required
-              fullWidth
-              id="email"
-              name="email"
-              placeholder="Email"
-              autoComplete="email"
-              autoFocus
-              onChange={(e) => setEmail(e.target.value)}
-            />
-            <TextField
-              variant="outlined"
-              margin="normal"
-              fullWidth
-              id="addressLine1"
-              name="addressLine1"
-              placeholder="Address Line 1"
-              autoComplete="addressLine1"
-              autoFocus
-              onChange={(e) => setAddressLine1(e.target.value)}
-            />
-            <TextField
-              variant="outlined"
-              margin="normal"
-              fullWidth
-              id="addressLine2"
-              name="addressLine2"
-              placeholder="Address Line 2"
-              autoComplete="addressLine2"
-              autoFocus
-              onChange={(e) => setAddressLine2(e.target.value)}
-            />
-            <TextField
-              variant="outlined"
-              margin="normal"
-              fullWidth
-              id="city"
-              name="city"
-              placeholder="City"
-              autoComplete="city"
-              autoFocus
-              onChange={(e) => setCity(e.target.value)}
-            />
-            <TextField
-              variant="outlined"
-              margin="normal"
-              fullWidth
-              id="province"
-              name="province"
-              placeholder="Province"
-              autoComplete="province"
-              autoFocus
-              onChange={(e) => setProvince(e.target.value)}
-            />
-            <TextField
-              variant="outlined"
-              margin="normal"
-              fullWidth
-              id="country"
-              name="country"
-              placeholder="Country"
-              autoComplete="country"
-              autoFocus
-              onChange={(e) => setCountry(e.target.value)}
-            />
-            <TextField
-              variant="outlined"
-              margin="normal"
-              fullWidth
-              id="postalCode"
-              name="postalCode"
-              placeholder="Postal Code"
-              autoComplete="postalCode"
-              autoFocus
-              onChange={(e) => setPostalCode(e.target.value)}
-            />
-            <DatePicker setValue={setDateOfBirth} />
-            <TextField
-              variant="outlined"
-              margin="normal"
-              required
-              fullWidth
-              name="password"
-              placeholder="Password"
-              type={showPassword ? 'text' : 'password'}
-              id="password"
-              autoComplete="password"
-              onChange={(e) => setPassword(e.target.value)}
-              InputProps={{
-                endAdornment: (
-                  <InputAdornment position="end">
-                    <IconButton
-                      aria-label="toggle password visibility"
-                      onClick={handleClickShowPassword}
-                      onMouseDown={handleMouseDownPassword}
-                      edge="end"
-                    >
-                      {showPassword ? <VisibilityOff /> : <Visibility />}
-                    </IconButton>
-                  </InputAdornment>
-                ),
-              }}
-            />
-            <Button
-              fullWidth
-              variant="contained"
-              color="primary"
-              onClick={handleSignUp}
-              disabled={disableButton}
-            >
-              Register
-            </Button>
-          </form>
-          <Grid>
-            <Link href="/login" align="center">
-              Already have an account? Sign In
-            </Link>
-          </Grid>
         </Grid>
-      </Paper>
+        )}
+        <Grid item xs={12} sm={6}>
+          <TextField
+            variant="outlined"
+            margin="normal"
+            required
+            fullWidth
+            id="firstName"
+            name="firstName"
+            placeholder="First Name"
+            autoComplete="firstName"
+            autoFocus
+            onChange={(e) => setFirstName(e.target.value)}
+          />
+        </Grid>
+        <Grid item xs={12} sm={6}>
+          <TextField
+            variant="outlined"
+            margin="normal"
+            fullWidth
+            id="middleName"
+            name="middleName"
+            placeholder="Middle Name"
+            autoComplete="middleName"
+            autoFocus
+            onChange={(e) => setMiddleName(e.target.value)}
+          />
+        </Grid>
+        <Grid item xs={12} sm={6}>
+          <TextField
+            variant="outlined"
+            margin="normal"
+            required
+            fullWidth
+            id="lastName"
+            name="lastName"
+            placeholder="Last Name"
+            autoComplete="lastName"
+            autoFocus
+            onChange={(e) => setLastName(e.target.value)}
+          />
+        </Grid>
+        <Grid item xs={12} sm={12}>
+          <TextField
+            type="email"
+            variant="outlined"
+            margin="normal"
+            required
+            fullWidth
+            id="email"
+            name="email"
+            placeholder="Email"
+            autoComplete="email"
+            autoFocus
+            onChange={(e) => setEmail(e.target.value)}
+          />
+        </Grid>
+        <Grid item xs={12} sm={6}>
+          <TextField
+            variant="outlined"
+            margin="normal"
+            fullWidth
+            id="phone1"
+            name="phone1"
+            placeholder="Phone 1"
+            autoComplete="phone1"
+            autoFocus
+            onChange={(e) => setPhone(e.target.value)}
+          />
+        </Grid>
+        <Grid item xs={12} sm={6}>
+          <TextField
+            variant="outlined"
+            margin="normal"
+            fullWidth
+            id="phone2"
+            name="phone2"
+            placeholder="Phone 2"
+            autoComplete="phone2"
+            autoFocus
+            onChange={(e) => setPhone2(e.target.value)}
+          />
+        </Grid>
+        <Grid item xs={12} sm={6}>
+          <TextField
+            variant="outlined"
+            margin="normal"
+            fullWidth
+            id="addressLine1"
+            name="addressLine1"
+            placeholder="Address Line 1"
+            autoComplete="addressLine1"
+            autoFocus
+            onChange={(e) => setAddressLine1(e.target.value)}
+          />
+        </Grid>
+        <Grid item xs={12} sm={6}>
+          <TextField
+            variant="outlined"
+            margin="normal"
+            fullWidth
+            id="addressLine2"
+            name="addressLine2"
+            placeholder="Address Line 2"
+            autoComplete="addressLine2"
+            autoFocus
+            onChange={(e) => setAddressLine2(e.target.value)}
+          />
+        </Grid>
+        <Grid item xs={12} sm={6}>
+          <TextField
+            variant="outlined"
+            margin="normal"
+            fullWidth
+            id="city"
+            name="city"
+            placeholder="City"
+            autoComplete="city"
+            autoFocus
+            onChange={(e) => setCity(e.target.value)}
+          />
+        </Grid>
+        <Grid item xs={12} sm={6}>
+          <TextField
+            variant="outlined"
+            margin="normal"
+            fullWidth
+            id="province"
+            name="province"
+            placeholder="Province"
+            autoComplete="province"
+            autoFocus
+            onChange={(e) => setProvince(e.target.value)}
+          />
+        </Grid>
+        <Grid item xs={12} sm={6}>
+          <TextField
+            variant="outlined"
+            margin="normal"
+            fullWidth
+            id="country"
+            name="country"
+            placeholder="Country"
+            autoComplete="country"
+            autoFocus
+            onChange={(e) => setCountry(e.target.value)}
+          />
+        </Grid>
+        <Grid item xs={12} sm={6}>
+          <TextField
+            variant="outlined"
+            margin="normal"
+            fullWidth
+            id="postalCode"
+            name="postalCode"
+            placeholder="Postal Code"
+            autoComplete="postalCode"
+            autoFocus
+            onChange={(e) => setPostalCode(e.target.value)}
+          />
+        </Grid>
+        <Grid item xs={12} sm={6}>
+          <DatePicker setValue={setDateOfBirth} />
+        </Grid>
+        <Grid item xs={12} sm={6}>
+          <TextField
+            variant="outlined"
+            margin="normal"
+            required
+            fullWidth
+            name="password"
+            placeholder="Password"
+            type={showPassword ? 'text' : 'password'}
+            id="password"
+            autoComplete="password"
+            onChange={(e) => setPassword(e.target.value)}
+            InputProps={{
+              endAdornment: (
+                <InputAdornment position="end">
+                  <IconButton
+                    aria-label="toggle password visibility"
+                    onClick={handleClickShowPassword}
+                    onMouseDown={handleMouseDownPassword}
+                    edge="end"
+                  >
+                    {showPassword ? <VisibilityOff /> : <Visibility />}
+                  </IconButton>
+                </InputAdornment>
+              ),
+            }}
+          />
+        </Grid>
+        <Grid item xs={12} sm={6}>
+          <TextField
+            variant="outlined"
+            margin="normal"
+            required
+            fullWidth
+            name="password"
+            placeholder="Confirm Password"
+            type={showPassword ? 'text' : 'password'}
+            id="password"
+            autoComplete="password"
+            onChange={(e) => setPassword(e.target.value)}
+            InputProps={{
+              endAdornment: (
+                <InputAdornment position="end">
+                  <IconButton
+                    aria-label="toggle password visibility"
+                    onClick={handleClickShowPassword}
+                    onMouseDown={handleMouseDownPassword}
+                    edge="end"
+                  >
+                    {showPassword ? <VisibilityOff /> : <Visibility />}
+                  </IconButton>
+                </InputAdornment>
+              ),
+            }}
+          />
+        </Grid>
+        <Grid item xs={12}>
+          <AmaRoundedButton
+            fullWidth
+            onClick={handleSignUp}
+            disabled={disableButton}
+          >
+            Register
+          </AmaRoundedButton>
+        </Grid>
+        <Grid>
+          <Link href="/login" align="center">
+            Already have an account? Sign In
+          </Link>
+        </Grid>
+      </Grid>
       <Toolbar />
       <Toolbar />
     </Container>

@@ -5,7 +5,8 @@
 /* eslint-disable @typescript-eslint/promise-function-async */
 // @ts-ignore
 import {
-  AuthError, GoogleAuthProvider, signInWithEmailAndPassword, signInWithRedirect, getAuth,
+  AuthError, GoogleAuthProvider,
+  signInWithEmailAndPassword, signInWithRedirect, getAuth, signInWithPopup, onAuthStateChanged,
 } from 'firebase/auth';
 import React, {
   createContext, FC, useContext, useEffect, useState,
@@ -38,10 +39,30 @@ export const AuthProviderBase: FC<{
 
   const continueWithGoogleRedirect = () => signInWithRedirect(auth, googleProvider);
 
+  const continueWithGooglePopup = () => signInWithPopup(auth, googleProvider)
+    .then((result) => {
+      if (result.user) {
+        result.user.getIdTokenResult().then((idTokenResult: any) => {
+          setCurrentUser({
+            displayName: result.user.displayName,
+            email: result.user.email,
+            uid: result.user.uid,
+            admin: idTokenResult.claims.admin,
+            token: idTokenResult.token,
+          });
+        });
+      } else {
+        setCurrentUser(undefined);
+      }
+      setLoadingCurrentUser(false);
+    }).catch((error) => {
+      setErrors(error.message);
+    });
+
   useEffect(() => {
-    auth.onAuthStateChanged((user: any) => {
+    onAuthStateChanged(auth, (user) => {
       if (user) {
-        user.getIdTokenResult().then((idTokenResult: any) => {
+        user.getIdTokenResult().then((idTokenResult) => {
           setCurrentUser({
             displayName: user.displayName,
             email: user.email,
@@ -63,6 +84,7 @@ export const AuthProviderBase: FC<{
       errors,
       loadingCurrentUser,
       continueWithGoogleRedirect,
+      continueWithGooglePopup,
       login,
       logout,
       setErrors,

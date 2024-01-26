@@ -8,15 +8,18 @@ import { AmaColors } from '../..';
 
 export type HeadingProps = React.ComponentProps<typeof Typography>;
 
-export function Heading({ children }: HeadingProps) {
+export function Heading({ children, align }: HeadingProps) {
   return (
-    <Typography fontWeight="700" variant="h6" component="div" color="text.primary">
+    <Typography align={align} fontWeight="700" variant="h6" component="div" color="text.primary">
       {children}
     </Typography>
   );
 }
 
-export type HeadingButtonProps = React.ComponentProps<typeof Button>;
+export interface HeadingButtonProps extends React.ComponentProps<typeof Button> {
+  // eslint-disable-next-line react/require-default-props
+  bgcolor?: string,
+}
 
 export function HeadingButton({ children, sx, ...props }: HeadingButtonProps) {
   return (
@@ -26,13 +29,15 @@ export function HeadingButton({ children, sx, ...props }: HeadingButtonProps) {
   );
 }
 
-export function AmaRoundedButton({ children, sx, ...props }: HeadingButtonProps) {
+export function AmaRoundedButton({
+  children, sx, bgcolor, ...props
+}: HeadingButtonProps) {
   return (
     <Button
       {...props}
       variant="contained"
       sx={{
-        textTransform: 'none', borderRadius: 20, bgcolor: AmaColors.darkSecondary, ...sx,
+        textTransform: 'none', borderRadius: 20, bgcolor: bgcolor ?? AmaColors.darkSecondary, ...sx,
       }}
     >
       <Heading>{children}</Heading>
@@ -40,9 +45,9 @@ export function AmaRoundedButton({ children, sx, ...props }: HeadingButtonProps)
   );
 }
 
-export function SubHeading({ children }: HeadingProps) {
+export function SubHeading({ children, align }: HeadingProps) {
   return (
-    <Typography fontWeight="700" variant="h6" component="div" color="text.secondary">
+    <Typography align={align} fontWeight="700" variant="body1" component="div" color="text.secondary">
       {children}
     </Typography>
   );

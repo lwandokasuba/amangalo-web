@@ -9,6 +9,7 @@ export interface AuthContextType {
   errors: TypeError | undefined
   loadingCurrentUser: boolean
   continueWithGoogleRedirect: () => Promise<void>
+  continueWithGooglePopup: () => Promise<void>
   login: (email: string, password: string) => Promise<UserCredential>
   logout: () => Promise<void>
   setErrors: Dispatch<SetStateAction<AuthError | undefined>>
