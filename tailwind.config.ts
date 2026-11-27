@@ -61,6 +61,8 @@ const config: Config = {
       },
     },
   },
+  // Hover styles only on devices that hover, so taps don't leave cells looking selected.
+  future: { hoverOnlyWhenSupported: true },
   plugins: [],
 };
 

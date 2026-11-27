@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ChevronRight, MapPin, Search } from 'lucide-react';
 import { ButtonLink } from '@/components/ui/button';
+import { VenueThumb } from '@/components/venues/VenueHero';
 import { EmptyState, Notice } from '@/components/ui/notice';
 import { cn } from '@/lib/cn';
 import { SPORT_LABEL, SPORTS } from '@/lib/venues/types';
@@ -48,7 +49,7 @@ export default async function VenuesPage({ searchParams }: { searchParams: { q?:
           {items.map((v) => (
             <li key={v.id}>
               <Link href={`/venues/${v.slug}`} data-row className="flex min-h-14 items-center gap-3 border-b border-border px-4 py-2 hover:bg-hover lg:px-3">
-                <MapPin size={16} strokeWidth={1.5} className="shrink-0 text-fg-3" aria-hidden />
+                <VenueThumb venueId={v.id} photo={v.cover} fallback={<MapPin size={16} strokeWidth={1.5} aria-hidden />} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium">{v.name}</span>
                   <span className="block truncate text-xs text-fg-3">{[v.area, v.city].filter(Boolean).join(', ')} · {v.sports.map((s) => SPORT_LABEL[s]).join(', ')} · {v.courtCount} {v.courtCount === 1 ? 'court' : 'courts'}</span>

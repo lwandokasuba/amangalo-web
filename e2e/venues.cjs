@@ -118,9 +118,10 @@ async function anonToken() {
     await player.goto(`${BASE}/venues/${slug}`);
     await player.getByRole('heading', { name: 'East Park Futsal' }).waitFor();
     await player.getByRole('tab').nth(1).click(); // tomorrow
-    await player.locator('button[aria-label*="free,"]').first().waitFor();
+    await player.locator('button[aria-label*="free,"]:visible').first().waitFor();
     await shot(player, 'v03-mobile-venue-page');
-    await player.locator('button[aria-label*="free,"]').first().click();
+    await player.locator('button[aria-label*="free,"]:visible').first().click();
+    await player.getByRole('status').getByRole('button', { name: /^(Request|Book)$/ }).click();
     const d = player.getByRole('dialog');
     await d.locator('#rq-name').fill('Mwila & friends');
     await d.locator('#rq-phone').fill('0966123456');

@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Clock, MapPin, Trophy } from 'lucide-react';
 import { StaffLink } from '@/components/venues/StaffLink';
+import { VenueHero, type HeroVariant } from '@/components/venues/VenueHero';
 import { VenueBooking } from '@/components/venues/VenueBooking';
 import { SectionTitle } from '@/components/ui/notice';
 import { Pill } from '@/components/ui/status';
@@ -14,7 +15,7 @@ import { fmtMinutes, todayIn, WEEKDAYS } from '@/lib/venues/time';
 import { SPORT_LABEL } from '@/lib/venues/types';
 import { competitionsAtVenue, getDay, getVenue, venueIdForSlug } from '@/server/venueRepo';
 
-type Props = { params: { slug: string } };
+type Props = { params: { slug: string }; searchParams: { hero?: string } };
 
 async function load(slug: string) {
   const id = await venueIdForSlug(slug);
@@ -29,7 +30,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: v.name, description, openGraph: { title: v.name, description }, robots: v.visibility === 'unlisted' ? { index: false } : undefined };
 }
 
-export default async function VenuePage({ params }: Props) {
+export default async function VenuePage({ params, searchParams }: Props) {
   const venue = await load(params.slug);
   const now = Date.now();
   const today = todayIn(venue.timezone, now);
@@ -48,10 +49,15 @@ export default async function VenuePage({ params }: Props) {
 
   return (
     <div className="space-y-6">
-      <header className="space-y-3">
-        <div className="flex items-center gap-2 text-xs text-fg-3">
+      <VenueHero
+        venue={venue}
+        variant={(['A', 'B', 'C', 'D'].includes(searchParams.hero ?? '') ? searchParams.hero : 'auto') as HeroVariant}
+        breadcrumb={(
+          <div className="flex items-center gap-2 text-xs text-fg-3">
           <Link href="/venues" className="hover:text-fg">Venues</Link><span aria-hidden>/</span><span>{venue.area || venue.city}</span>
         </div>
+        )}
+      >
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <h1 className="text-xl font-semibold lg:text-2xl">{venue.name}</h1>
@@ -71,7 +77,7 @@ export default async function VenuePage({ params }: Props) {
           </div>
         </div>
         {venue.description ? <p className="max-w-2xl text-sm text-fg-2">{venue.description}</p> : null}
-      </header>
+      </VenueHero>
 
       <section aria-labelledby="book">
         <h2 id="book" className="mb-3 text-lg font-semibold">Pick a free slot</h2>

@@ -15,6 +15,7 @@ import { cn } from '@/lib/cn';
 import { formatKwacha } from '@/lib/venues/pricing';
 import { fmtMinutes, WEEKDAYS } from '@/lib/venues/time';
 import { SPORT_LABEL, SPORTS, type Court, type PriceRule, type Venue } from '@/lib/venues/types';
+import { PhotosTab } from './PhotosTab';
 
 const tab = 'shrink-0 whitespace-nowrap relative inline-flex h-12 items-center px-3 text-base text-fg-2 lg:h-10 lg:text-sm data-[state=active]:font-medium data-[state=active]:text-fg data-[state=active]:after:absolute data-[state=active]:after:inset-x-3 data-[state=active]:after:bottom-[-1px] data-[state=active]:after:h-0.5 data-[state=active]:after:bg-accent';
 const toMin = (s: string) => { const [h, m] = s.split(':').map(Number); return h * 60 + (m || 0); };
@@ -50,13 +51,14 @@ export function ManageVenue({ venue }: { venue: Venue }) {
     <div>
       <Link href={`/venues/${venue.slug}/desk`} className="mb-2 inline-flex h-10 items-center gap-1 text-sm text-fg-2 hover:text-fg"><ChevronLeft size={16} strokeWidth={1.5} aria-hidden /> Desk</Link>
       <h1 className="mb-4 text-xl font-semibold">{venue.name}</h1>
-      <Tabs.Root defaultValue="courts">
+      <Tabs.Root defaultValue={(venue.photos ?? []).length ? 'courts' : 'photos'}>
         <Tabs.List aria-label="Venue settings" className="scrollbar-none -mx-4 flex overflow-x-auto border-b border-border px-4 lg:mx-0 lg:px-0">
-          {['courts', 'hours', 'prices', 'rules', 'payments', 'team', 'share', 'details'].map((t) => (
-            <Tabs.Trigger key={t} value={t} className={tab}>{{ courts: 'Courts', hours: 'Hours', prices: 'Prices', rules: 'Booking rules', payments: 'Payments', team: 'Team', share: 'Share', details: 'Details' }[t]}</Tabs.Trigger>
+          {['photos', 'courts', 'hours', 'prices', 'rules', 'payments', 'team', 'share', 'details'].map((t) => (
+            <Tabs.Trigger key={t} value={t} className={tab}>{{ photos: 'Photos', courts: 'Courts', hours: 'Hours', prices: 'Prices', rules: 'Booking rules', payments: 'Payments', team: 'Team', share: 'Share', details: 'Details' }[t]}</Tabs.Trigger>
           ))}
         </Tabs.List>
         <div className="pt-4">
+          <Tabs.Content value="photos"><PhotosTab venue={venue} /></Tabs.Content>
           <Tabs.Content value="courts"><CourtsTab venue={venue} /></Tabs.Content>
           <Tabs.Content value="hours"><HoursTab venue={venue} /></Tabs.Content>
           <Tabs.Content value="prices"><PricesTab venue={venue} /></Tabs.Content>

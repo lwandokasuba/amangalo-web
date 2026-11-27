@@ -20,8 +20,10 @@ I came past [Venue] [last week / on Saturday] and saw how busy the courts get in
 
 I've built **Amangalo**, a simple booking system made for Zambian courts and sports centres. It runs in the browser on any phone, with nothing to install.
 
-**1. Players see your free slots and book themselves.**
-Your venue gets its own page, with a QR poster for the gate, showing free times and your prices. Players send a request with only their name and number, and you accept with one tap.
+**1. Players see your courts, free slots and prices, and book themselves.**
+Your venue gets its own page with your photos and a QR poster for the gate. Players see every court's free times side by side, tap a time and send a request with only their name and number. You accept with one tap.
+
+[Insert screenshot 0-venue-page.jpg]
 
 [Insert screenshot 1-free-slots.jpg]
 
@@ -54,8 +56,8 @@ Amangalo · [Link]
 
 - **Gmail:** put the cursor on the `[Insert screenshot …]` line, then **Insert photo** (the image icon) → **Upload** → **Inline**. Click each image and choose **Small** or **Best fit**, so it shows at about phone width.
 - **Outlook:** **Insert → Pictures → This device**, then drag a corner so each image is about 300 px wide.
-- If you're short on time, use only screenshots 1, 2 and 3. Screenshot 5 (`5-league-schedule.jpg`) suits venues that already run leagues, so add it after the "leagues and tournaments" line.
-- The five images total about 0.6 MB, comfortably under every email limit.
+- If you're short on time, use only screenshots 0, 1 and 3. Screenshot 5 (`5-league-schedule.jpg`) suits venues that already run leagues, so add it after the "leagues and tournaments" line.
+- The six images total about 0.7 MB, comfortably under every email limit.
 
 ## Before you send
 

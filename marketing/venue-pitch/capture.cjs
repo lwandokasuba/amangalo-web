@@ -84,6 +84,7 @@ async function shot(page, name, height) {
     holdMinutes: 120,
   }, 'PATCH');
   await api(owner, `/api/venues/${vid}/payments/connect`, { provider: 'fake', apiKey: 'test_demo_key', webhookSecret: 'whsec_demo_key', accountId: '' });
+  const photoFiles = (process.env.DEMO_PHOTOS ?? '').split(',').filter(Boolean);
 
   /** pay: null (unpaid), 'full', or a part amount; method/ref recorded like staff would. */
   const walkIn = async (courtId, date, s, e, name, phoneNo, pay) => {
@@ -128,26 +129,41 @@ async function shot(page, name, height) {
 
   const browser = await chromium.launch();
 
-  // 1. Public venue page with the free-slot grid (players' view).
+  // Owner signs in once in the browser (and uploads demo photos, if given).
+  const octx = await browser.newContext(phone);
+  const op = await octx.newPage();
+  await op.goto(`${BASE}/login?next=/venues/${venue.slug}/manage`);
+  await op.locator('#email').fill(email);
+  await op.locator('#password').fill(password);
+  await op.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await op.waitForURL(/\/manage/, { timeout: 30000 });
+  if (photoFiles.length) {
+    await op.locator('#photo-input').setInputFiles(photoFiles);
+    await op.waitForFunction((n) => document.querySelectorAll('img[src*="/photos/"]').length === n, photoFiles.length, { timeout: 90000 });
+  }
+
+  // 0. Venue page hero (photo blends into the page).
   {
     const ctx = await browser.newContext(phone);
     const p = await ctx.newPage();
     await p.goto(`${BASE}/venues/${venue.slug}`);
+    await p.waitForLoadState('networkidle');
+    await shot(p, '0-venue-page.jpg', 820);
+    // 1. The slot picker with a selection (players' view).
     await p.getByRole('tab').nth(off).click();
-    await p.locator('button[aria-label*="free,"]:visible').first().waitFor();
+    await p.locator('button[aria-label*="Futsal 2, 17:00, free"]').click();
     await p.mouse.move(0, 0);
-    await shot(p, '1-free-slots.jpg', 1080);
+    await p.evaluate(() => {
+      const h = [...document.querySelectorAll('h2')].find((x) => x.textContent.includes('free slot'));
+      window.scrollTo(0, h.getBoundingClientRect().top + window.scrollY - 60);
+    });
+    await p.addStyleTag({ content: HIDE_TABBAR });
+    await p.waitForTimeout(400);
+    await p.screenshot({ path: path.join(OUT, '1-free-slots.jpg'), type: 'jpeg', quality: 86 });
+    console.log('  saved 1-free-slots.jpg');
     await ctx.close();
   }
-
-  // Owner signs in once in the browser.
-  const octx = await browser.newContext(phone);
-  const op = await octx.newPage();
-  await op.goto(`${BASE}/login?next=/venues/${venue.slug}/desk`);
-  await op.locator('#email').fill(email);
-  await op.locator('#password').fill(password);
-  await op.getByRole('button', { name: 'Sign in', exact: true }).click();
-  await op.waitForURL(/\/desk/, { timeout: 30000 });
+  await op.goto(`${BASE}/venues/${venue.slug}/desk`);
 
   // 2. Desk: requests queue, day stats, timeline.
   await op.getByRole('tab').nth(7 + off).click(); // desk strip starts a week back

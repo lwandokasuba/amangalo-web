@@ -1,5 +1,5 @@
 /* Amangalo service worker: offline shell + last 10 competitions, network-first for pages. */
-const VERSION = 'v2';
+const VERSION = 'v3';
 const SHELL = `ama-shell-${VERSION}`;
 const PAGES = `ama-pages-${VERSION}`;
 const STATIC = `ama-static-${VERSION}`;
@@ -32,10 +32,9 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-  if (url.pathname.startsWith('/api/')) return;
 
-  // Hashed build assets never change: cache-first.
-  if (url.pathname.startsWith('/_next/static/') || url.pathname.startsWith('/icons/')) {
+  // Hashed build assets and venue photos never change: cache-first.
+  if (url.pathname.startsWith('/_next/static/') || url.pathname.startsWith('/icons/') || /^\/api\/venues\/[^/]+\/photos\/[^/]+\/(md|lg|th)$/.test(url.pathname)) {
     event.respondWith(caches.open(STATIC).then(async (cache) => {
       const hit = await cache.match(req);
       if (hit) return hit;
@@ -45,6 +44,8 @@ self.addEventListener('fetch', (event) => {
     }));
     return;
   }
+
+  if (url.pathname.startsWith('/api/')) return;
 
   // Pages: network first (results must be fresh), fall back to the last copy, then /offline.
   if (req.mode === 'navigate') {

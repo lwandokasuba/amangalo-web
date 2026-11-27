@@ -125,3 +125,28 @@
   animation: none !important;
   transition: none !important;
 }
+
+/* Venue photos: Lite mode skips sharp images; the blurred placeholder or colour stays. */
+[data-lite='1'] .venue-photo-img {
+  visibility: hidden;
+}
+[data-lite='1'] .venue-ambient img {
+  filter: none !important;
+  opacity: 0 !important;
+}
+[data-lite='1'] .venue-ambient {
+  background: var(--bg);
+  background: linear-gradient(color-mix(in srgb, var(--photo-color, var(--bg)) 22%, var(--bg)), var(--bg));
+}
+
+/* A selection bar sits above the tab bar: lift the offline banner and pad the page. */
+body[data-bar='1'] .offline-banner {
+  bottom: calc(56px + 116px + env(safe-area-inset-bottom));
+}
+body[data-bar='1'] main {
+  padding-bottom: 200px;
+}
+@media (min-width: 1024px) {
+  body[data-bar='1'] .offline-banner { bottom: 0; }
+  body[data-bar='1'] main { padding-bottom: 64px; }
+}

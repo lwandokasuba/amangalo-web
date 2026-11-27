@@ -8,10 +8,9 @@ import { Notice } from '@/components/ui/notice';
 import { Sheet } from '@/components/ui/sheet';
 import { api, ApiError, track } from '@/lib/client/api';
 import { store } from '@/lib/client/storage';
-import { cn } from '@/lib/cn';
 import { depositFor, formatKwacha, priceBooking } from '@/lib/venues/pricing';
 import { fmtDate, fmtRange } from '@/lib/venues/time';
-import type { SlotCell, Venue } from '@/lib/venues/types';
+import type { Venue } from '@/lib/venues/types';
 import { newRequestId } from './useVenueLive';
 
 export type PublicVenue = Pick<Venue, 'id' | 'slug' | 'name' | 'slotMinutes' | 'courts' | 'priceRules' | 'deposit' | 'bookingMode' | 'cancelCutoffHours' | 'payTo' | 'paymentsConnected' | 'holdMinutes'>;
@@ -24,19 +23,17 @@ export function rememberBooking(token: string) {
 }
 
 /** Player-facing: request (or book) a slot with just a name and phone. No account needed. */
-export function RequestSheet({ venue, date, courtId, cell, freeAfter, onClose }: {
+export function RequestSheet({ venue, date, courtId, startMin, endMin, onClose }: {
   venue: PublicVenue;
   date: string;
   courtId: string;
-  cell: SlotCell;
-  /** Consecutive free cells from this one (for duration choices). */
-  freeAfter: number;
+  startMin: number;
+  endMin: number;
   onClose: () => void;
 }) {
   const router = useRouter();
   const court = venue.courts.find((c) => c.id === courtId)!;
-  const durations = Array.from({ length: Math.min(freeAfter, Math.floor(180 / venue.slotMinutes)) }, (_, i) => (i + 1) * venue.slotMinutes);
-  const [minutes, setMinutes] = useState(durations.includes(60) ? 60 : durations[0]);
+  const minutes = endMin - startMin;
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [busy, setBusy] = useState(false);
@@ -49,7 +46,7 @@ export function RequestSheet({ venue, date, courtId, cell, freeAfter, onClose }:
     if (saved.phone) setPhone(saved.phone);
   }, []);
 
-  const price = priceBooking(venue, court, date, cell.start, cell.start + minutes).total;
+  const price = priceBooking(venue, court, date, startMin, endMin).total;
   const deposit = depositFor(venue, price);
 
   const submit = async (e: React.FormEvent) => {
@@ -61,7 +58,7 @@ export function RequestSheet({ venue, date, courtId, cell, freeAfter, onClose }:
     try {
       const res = await api<{ token: string | null; status: string }>(`/api/venues/${venue.id}/bookings`, {
         anonymous: true,
-        body: { requestId, courtId, date, startMin: cell.start, endMin: cell.start + minutes, customerName: name.trim(), customerPhone: phone.trim(), source: 'online' },
+        body: { requestId, courtId, date, startMin, endMin, customerName: name.trim(), customerPhone: phone.trim(), source: 'online' },
       });
       track('booking_requested', { mode: venue.bookingMode, deposit: deposit > 0 });
       if (res.token) {
@@ -78,21 +75,8 @@ export function RequestSheet({ venue, date, courtId, cell, freeAfter, onClose }:
 
   const instant = venue.bookingMode === 'instant';
   return (
-    <Sheet open onOpenChange={(v) => !v && onClose()} title={`${court.name} · ${fmtDate(date)}`} description={fmtRange(cell.start, cell.start + minutes)}>
+    <Sheet open onOpenChange={(v) => !v && onClose()} title={`${court.name} · ${fmtDate(date)}`} description={`${fmtRange(startMin, endMin)} · ${minutes % 60 === 0 ? `${minutes / 60} h` : `${minutes} min`}`}>
       <form onSubmit={submit} className="space-y-4">
-        {durations.length > 1 ? (
-          <fieldset>
-            <legend className="mb-1.5 text-sm font-medium">How long?</legend>
-            <div className="flex flex-wrap gap-1.5">
-              {durations.map((d) => (
-                <button key={d} type="button" onClick={() => setMinutes(d)} aria-pressed={minutes === d}
-                  className={cn('h-11 rounded border px-3 text-sm', minutes === d ? 'border-accent bg-accent-soft font-medium' : 'border-border-strong text-fg-2')}>
-                  {d % 60 === 0 ? `${d / 60} h` : `${(d / 60).toFixed(1)} h`}
-                </button>
-              ))}
-            </div>
-          </fieldset>
-        ) : null}
         <Field label="Your name or team" htmlFor="rq-name"><Input id="rq-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} autoComplete="name" /></Field>
         <Field label="Phone (WhatsApp)" htmlFor="rq-phone" hint="Only the venue sees this."><Input id="rq-phone" type="tel" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} maxLength={20} autoComplete="tel" placeholder="097…" /></Field>
         <div className="rounded-md border border-border p-3 text-sm">

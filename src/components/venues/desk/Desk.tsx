@@ -15,6 +15,7 @@ import { fmtDate, fmtMinutes, fmtRange, localToUtc } from '@/lib/venues/time';
 import { hoursFor } from '@/lib/venues/availability';
 import type { Interval } from '@/lib/venues/types';
 import { DateStrip } from '../DateStrip';
+import { VenueThumb } from '../VenueHero';
 import { useVenueLive } from '../useVenueLive';
 import type { DeskBooking, DeskData, DeskVenue } from './types';
 
@@ -84,9 +85,12 @@ export function Desk({ venue, today, dates, welcome }: { venue: DeskVenue; today
   return (
     <div className="space-y-4">
       <header className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-2xs font-medium uppercase text-fg-3">Desk</p>
-          <h1 className="truncate text-xl font-semibold">{venue.name}</h1>
+        <div className="flex min-w-0 items-center gap-3">
+          {venue.photos?.[0] ? <VenueThumb venueId={venue.id} photo={venue.photos[0]} fallback={null} size={40} /> : null}
+          <div className="min-w-0">
+            <p className="text-2xs font-medium uppercase text-fg-3">Desk</p>
+            <h1 className="truncate text-xl font-semibold">{venue.name}</h1>
+          </div>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button size="sm" variant="secondary" onClick={() => setOpen({ kind: 'block' })}><Ban size={16} strokeWidth={1.5} aria-hidden /> Block time</Button>
@@ -230,14 +234,28 @@ function Timeline({ venue, date, courtId, intervals, bookings, now, onFree, onBo
   const court = venue.courts.find((c) => c.id === courtId)!;
   const rows: React.ReactNode[] = [];
   const step = venue.slotMinutes;
+  let foldedPast = 0;
+  const nowLocal = (now - localToUtc(date, 0, venue.timezone)) / 60000;
+  let nowDrawn = !(nowLocal > hours.open && nowLocal < hours.close);
   for (let t = hours.open; t < hours.close;) {
+    if (!nowDrawn && t + step > nowLocal) {
+      nowDrawn = true;
+      if (foldedPast) rows.push(<p key="folded" className="px-1 text-xs text-fg-3">Earlier · {foldedPast} empty {foldedPast === 1 ? 'slot' : 'slots'}</p>);
+      rows.push(
+        <div key="now" data-now className="flex items-center gap-2 py-0.5" aria-label={`Now, ${fmtMinutes(Math.floor(nowLocal))}`}>
+          <span className="text-[10px] font-medium text-live tnum">{fmtMinutes(Math.floor(nowLocal))}</span>
+          <span className="h-px flex-1 bg-live" />
+        </div>,
+      );
+    }
     const hit = intervals.find((i) => i.s <= t && t < i.e);
     if (hit) {
       const end = Math.min(hit.e, hours.close);
       const span = Math.max(1, Math.ceil((end - Math.max(hit.s, t)) / step));
       const b = bookings.get(hit.ref);
       const owed = b ? Math.max(0, b.price - b.paid) : 0;
-      const paidDot = b ? (b.paid >= b.price && b.price > 0 ? 'bg-success' : b.paid > 0 ? 'bg-warning' : 'border border-fg-3') : '';
+      // Shape as well as colour: filled = paid, half = part paid, hollow = unpaid.
+      const paidDot = b ? (b.paid >= b.price && b.price > 0 ? 'bg-success' : b.paid > 0 ? 'border border-warning bg-[linear-gradient(90deg,var(--warning)_50%,transparent_50%)]' : 'border border-fg-3') : '';
       rows.push(
         <button
           key={`${hit.ref}-${t}`}
@@ -272,23 +290,29 @@ function Timeline({ venue, date, courtId, intervals, bookings, now, onFree, onBo
     } else {
       const start = t; // capture: t keeps advancing after this row is built
       const past = localToUtc(date, start + step, venue.timezone) <= now;
-      const price = rateAt(venue, court, date, start).rate;
+      if (past) {
+        foldedPast += 1;
+        t += step;
+        continue;
+      }
+      const { rate: price, rule } = rateAt(venue, court, date, start);
+      const peak = Boolean(rule) && price > court.baseRate;
       rows.push(
         <button
           key={`free-${start}`}
           type="button"
           data-row
-          disabled={past}
           onClick={() => onFree(start)}
           aria-label={`Add booking at ${fmtMinutes(start)}`}
-          className="flex h-11 w-full items-center justify-between rounded border border-dashed border-border px-3 text-sm text-fg-3 hover:border-accent hover:text-fg disabled:opacity-40"
+          className="flex h-11 w-full items-center justify-between rounded border border-dashed border-border px-3 text-sm text-fg-3 hover:border-accent hover:text-fg"
         >
           <span className="tnum">{fmtMinutes(t)}</span>
-          <span className="tnum">{past ? '' : `+ ${formatKwacha(price)}`}</span>
+          <span className="tnum">+ {formatKwacha(price)}{peak ? <span className="ml-1 text-[10px] font-medium uppercase text-accent-text">Peak</span> : null}</span>
         </button>,
       );
       t += step;
     }
   }
+  if (foldedPast && !rows.some((r) => (r as { key?: string }).key === 'folded')) rows.unshift(<p key="folded" className="px-1 text-xs text-fg-3">Earlier · {foldedPast} empty {foldedPast === 1 ? 'slot' : 'slots'}</p>);
   return <div className="space-y-1">{rows.length ? rows : <p className="text-sm text-fg-3"><CalendarRange size={14} className="inline" /> No slots.</p>}</div>;
 }

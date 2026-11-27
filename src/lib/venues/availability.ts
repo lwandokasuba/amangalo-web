@@ -24,7 +24,8 @@ export function courtSlots(venue: Venue, courtId: string, date: string, day: Day
   const cells: SlotCell[] = [];
   for (let t = hours.open; t + venue.slotMinutes <= hours.close; t += venue.slotMinutes) {
     const cell = { start: t, end: t + venue.slotMinutes };
-    const price = rateAt(venue, court, date, t).rate;
+    const { rate: price, rule } = rateAt(venue, court, date, t);
+    const tier: SlotCell['tier'] = !rule || price === court.baseRate ? 'base' : price > court.baseRate ? 'peak' : 'off';
     let state: SlotCell['state'] = 'free';
     if (closed) state = 'closed';
     else if (localToUtc(date, t, venue.timezone) <= now) state = 'past';
@@ -32,7 +33,7 @@ export function courtSlots(venue: Venue, courtId: string, date: string, day: Day
       const hit = intervals.find((i) => overlaps(i, { s: cell.start, e: cell.end }));
       if (hit) state = hit.k === 'hold' ? 'held' : 'busy';
     }
-    cells.push({ ...cell, state, price });
+    cells.push({ ...cell, state, price, tier });
   }
   return cells;
 }
@@ -41,7 +42,7 @@ export function venueSlots(venue: Venue, date: string, day: DayDoc | null, now: 
   return venue.courts
     .filter((c) => c.active)
     .sort((a, b) => a.order - b.order)
-    .map((c) => ({ courtId: c.id, name: c.name, sport: c.sport, slots: courtSlots(venue, c.id, date, day, now) }));
+    .map((c) => ({ courtId: c.id, name: c.name, sport: c.sport, lit: c.lit, surface: c.surface, slots: courtSlots(venue, c.id, date, day, now) }));
 }
 
 export class SlotError extends Error {

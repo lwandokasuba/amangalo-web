@@ -76,6 +76,7 @@ export interface VenueSummary {
   courtCount: number;
   priceLabel: string;
   status: Venue['status'];
+  cover: { id: string; color: string } | null;
 }
 
 export function toVenueSummary(v: Venue): VenueSummary {
@@ -89,6 +90,7 @@ export function toVenueSummary(v: Venue): VenueSummary {
     courtCount: v.courts.filter((c) => c.active).length,
     priceLabel: priceRange(v),
     status: v.status,
+    cover: v.photos?.[0] ? { id: v.photos[0].id, color: v.photos[0].color } : null,
   };
 }
 

@@ -8,6 +8,24 @@ export const SPORT_LABEL: Record<Sport, string> = {
   tennis: 'Tennis', padel: 'Padel', pool: 'Pool', gaming: 'Gaming', other: 'Other',
 };
 
+/** A venue photo. Bytes live server-side; this metadata is public and tiny. */
+export interface VenuePhoto {
+  id: string;
+  /** Intrinsic size of the large rendition. */
+  w: number;
+  h: number;
+  /** Average colour, e.g. "#3a5a40", for instant backgrounds and borders. */
+  color: string;
+  /** ~24px WebP/JPEG data URL (≈1 KB): enough for a blurred backdrop on its own. */
+  lqip: string;
+  alt: string;
+  /** Byte sizes, for "Show photo · 62 KB" in Lite mode. */
+  bytes?: { lg: number; md: number; th: number };
+}
+
+export const PHOTO_SIZES = { lg: 1600, md: 800, th: 160 } as const;
+export type PhotoSize = keyof typeof PHOTO_SIZES;
+
 export interface Court {
   id: string;
   name: string;
@@ -56,6 +74,7 @@ export interface Venue {
   closures: { from: string; to: string; note: string }[];
   courts: Court[];
   priceRules: PriceRule[];
+  photos?: VenuePhoto[];
   bookingMode: 'request' | 'instant';
   holdMinutes: number;
   advanceDays: number;
@@ -158,7 +177,10 @@ export interface Booking {
 
 export type SlotState = 'free' | 'held' | 'busy' | 'closed' | 'past';
 
-export interface SlotCell { start: number; end: number; state: SlotState; price: number }
+/** base = the court's normal rate; peak = a price rule above it; off = a rule below it. */
+export type PriceTier = 'base' | 'peak' | 'off';
+
+export interface SlotCell { start: number; end: number; state: SlotState; price: number; tier: PriceTier }
 
 export const VENUE_LIMITS = {
   courts: 12,
@@ -168,4 +190,6 @@ export const VENUE_LIMITS = {
   maxAdvanceDays: 90,
   historyMax: 20,
   openRequestsPerSession: 2,
+  photos: 6,
+  photoBytes: { lg: 450_000, md: 160_000, th: 24_000 },
 };

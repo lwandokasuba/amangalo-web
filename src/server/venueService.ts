@@ -164,6 +164,7 @@ export async function deleteVenue(caller: Caller, id: string) {
     adminDb.collection(VENUE_COLLECTIONS.venueSlugs).doc(v.slug).delete(),
     adminDb.collection(VENUE_COLLECTIONS.venueCodes).doc(v.code).delete(),
     adminDb.collection(VENUE_COLLECTIONS.venueSecrets).doc(id).delete(),
+    ...(v.photos ?? []).flatMap((p) => (['lg', 'md', 'th'] as const).map((k) => photoDoc(id, p.id, k).delete())),
   ]);
   await touchVenue(id);
 }
@@ -974,4 +975,65 @@ export async function releaseFixture(competitionId: string, m: Pick<Match, 'id' 
     writeDay(tx, venueId, day);
   });
   await touchVenue(venueId, [date]);
+}
+
+/* ------------------------------------------------------------------ */
+/* Photos                                                              */
+/* ------------------------------------------------------------------ */
+
+const photoDoc = (venueId: string, pid: string, size: 'lg' | 'md' | 'th') => adminDb.collection('venuePhotos').doc(`${venueId}_${pid}_${size}`);
+
+export async function addPhoto(
+  caller: Caller,
+  venueId: string,
+  input: { lg: Uint8Array; md: Uint8Array; th: Uint8Array; lqip: string; color: string; w: number; h: number; alt: string },
+) {
+  const v = await loadVenue(venueId);
+  requireRole(v, caller, 'manager');
+  const { sniffImage } = await import('@/lib/venues/photos');
+  const types = { lg: sniffImage(input.lg), md: sniffImage(input.md), th: sniffImage(input.th) };
+  if (!types.lg || !types.md || !types.th) throw badRequest('Photos must be WebP or JPEG.');
+  for (const k of ['lg', 'md', 'th'] as const) if (input[k].byteLength > VENUE_LIMITS.photoBytes[k]) throw badRequest('That photo is too large.');
+  // Rendered as an image source on public pages: strict shape and size.
+  if (!/^data:image\/(webp|jpeg);base64,[A-Za-z0-9+/=]{20,2700}$/.test(input.lqip)) throw badRequest('Invalid preview.');
+  if (!/^#[0-9a-f]{6}$/i.test(input.color)) throw badRequest('Invalid colour.');
+  if ((v.photos ?? []).length >= VENUE_LIMITS.photos) throw badRequest(`Up to ${VENUE_LIMITS.photos} photos.`);
+  await rateLimit(`photo:${venueId}`, 30, 24 * HOUR);
+  const id = randomSuffix(10);
+  await Promise.all((['lg', 'md', 'th'] as const).map((k) => photoDoc(venueId, id, k).set({ data: Buffer.from(input[k]), type: types[k], createdAt: Date.now() })));
+  const photo = {
+    id, w: Math.round(input.w), h: Math.round(input.h), color: input.color.toLowerCase(), lqip: input.lqip, alt: input.alt.slice(0, 120),
+    bytes: { lg: input.lg.byteLength, md: input.md.byteLength, th: input.th.byteLength },
+  };
+  await adminDb.runTransaction(async (tx) => {
+    const fresh = await loadVenue(venueId, tx);
+    tx.update(venueRef(venueId), { photos: [...(fresh.photos ?? []), photo].slice(0, VENUE_LIMITS.photos), updatedAt: Date.now() });
+  });
+  await touchVenue(venueId);
+  return photo;
+}
+
+export async function deletePhoto(caller: Caller, venueId: string, pid: string) {
+  const v = await loadVenue(venueId);
+  requireRole(v, caller, 'manager');
+  await venueRef(venueId).update({ photos: (v.photos ?? []).filter((p) => p.id !== pid), updatedAt: Date.now() });
+  await Promise.all((['lg', 'md', 'th'] as const).map((k) => photoDoc(venueId, pid, k).delete()));
+  await touchVenue(venueId);
+}
+
+export async function updatePhotos(caller: Caller, venueId: string, order: string[], alts: Record<string, string>) {
+  const v = await loadVenue(venueId);
+  requireRole(v, caller, 'manager');
+  const byId = new Map((v.photos ?? []).map((p) => [p.id, p]));
+  const ordered = [...order.filter((id) => byId.has(id)), ...(v.photos ?? []).map((p) => p.id).filter((id) => !order.includes(id))]
+    .map((id) => ({ ...byId.get(id)!, ...(alts[id] !== undefined ? { alt: alts[id].slice(0, 120) } : {}) }));
+  await venueRef(venueId).update({ photos: ordered, updatedAt: Date.now() });
+  await touchVenue(venueId);
+}
+
+export async function getPhotoBytes(venueId: string, pid: string, size: 'lg' | 'md' | 'th') {
+  const snap = await photoDoc(venueId, pid, size).get();
+  if (!snap.exists) throw notFound('Photo not found.');
+  const d = snap.data() as { data: Buffer; type: string };
+  return { data: d.data, type: d.type };
 }
