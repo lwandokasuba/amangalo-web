@@ -127,11 +127,11 @@ export function VenueScheduler({ competitionId, venueId, venueName, started }: {
             {plan.placed.length ? `${fmtDate(plan.placed[0].date)} – ${fmtDate(plan.placed[plan.placed.length - 1].date)}.` : ''}
             {plan.unplaced.length ? ` ${plan.unplaced.length} didn’t fit: add a day, a court or widen the hours.` : ''}
           </Notice>
-          <ul className="max-h-64 overflow-y-auto rounded-md border border-border text-sm">
+          <ul className="max-h-80 overflow-y-auto rounded-md border border-border text-sm">
             {plan.placed.map((p) => (
-              <li key={p.matchId} className="flex justify-between gap-2 border-b border-border px-3 py-1.5 last:border-0">
-                <span className="truncate">{p.label}</span>
-                <span className="shrink-0 text-fg-3 tnum">{fmtDate(p.date)} · {fmtRange(p.startMin, p.endMin)} · {courtName(p.courtId)}</span>
+              <li key={p.matchId} className="flex flex-col border-b border-border px-3 py-2 last:border-0 sm:flex-row sm:items-center sm:justify-between sm:gap-2 sm:py-1.5">
+                <span className="truncate font-medium">{p.label}</span>
+                <span className="shrink-0 text-xs text-fg-3 tnum sm:text-sm">{fmtDate(p.date)} · {fmtRange(p.startMin, p.endMin)} · {courtName(p.courtId)}</span>
               </li>
             ))}
           </ul>

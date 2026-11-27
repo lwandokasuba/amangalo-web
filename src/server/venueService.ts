@@ -18,7 +18,7 @@ import { badRequest, conflict, forbidden, HttpError, notFound } from './http';
 import { joinCode, randomSuffix, searchKeywords, secretToken, sha256, slugify } from './ids';
 import { PaymentError, providerFor, type Network } from './payments';
 import { decryptCreds, encryptCreds } from './payments/secrets';
-import { compRef, matchesRef } from './repo';
+import { compRef, matchesRef, participantsRef } from './repo';
 import { rateLimit, touchCompetition } from './shared';
 import {
   bookingsRef, dayRef, paymentsRef, seriesRef, touchVenue, VENUE_COLLECTIONS, venueRef,
@@ -924,7 +924,11 @@ export async function autoSchedule(caller: Caller, competitionId: string, opts: 
   const days: Record<string, DayDoc | null> = Object.fromEntries(dates.map((d, i) => [d, daySnaps[i]?.exists ? (daySnaps[i].data() as DayDoc) : null]));
   const plan = placeFixtures(venue, fixtures, days, { ...opts, from: dates[0] ?? opts.from, maxWeeks: 12 }, Date.now());
   const planHash = sha256(JSON.stringify(plan.placed)).slice(0, 32);
-  const labels = new Map(matches.map((m) => [m.id, m.label]));
+  // "Airtel Strikers v Stanbic FC" when both teams are known, else the round label.
+  const pSnap = await participantsRef(competitionId).get();
+  const names = new Map(pSnap.docs.map((d) => [d.id, d.data().name as string]));
+  const labels = new Map(matches.map((m) => [m.id, m.homeId && m.awayId && names.has(m.homeId) && names.has(m.awayId)
+    ? `${names.get(m.homeId)} v ${names.get(m.awayId)}` : m.label]));
 
   if (!opts.apply) {
     return { planHash, placed: plan.placed.map((p) => ({ ...p, label: labels.get(p.matchId) ?? '' })), unplaced: plan.unplaced.map((id) => labels.get(id) ?? id), total: fixtures.length };
