@@ -149,6 +149,7 @@ export function Desk({ venue, today, dates, welcome }: { venue: DeskVenue; today
               <section key={c.id} aria-label={c.name} className={cn(c.id !== court && 'hidden md:block')}>
                 <h3 className="mb-2 hidden text-2xs font-medium uppercase text-fg-3 md:block">{c.name}</h3>
                 <Timeline
+                  key={`${c.id}-${date}`}
                   venue={venue}
                   date={date}
                   courtId={c.id}
@@ -235,6 +236,15 @@ function Timeline({ venue, date, courtId, intervals, bookings, now, onFree, onBo
   const rows: React.ReactNode[] = [];
   const step = venue.slotMinutes;
   let foldedPast = 0;
+  let freeTotal = 0;
+  let bookedCount = 0;
+  const [open, setOpen] = useState<Set<number>>(new Set());
+  const toggle = (start: number) => setOpen((cur) => {
+    const next = new Set(cur);
+    if (next.has(start)) next.delete(start);
+    else next.add(start);
+    return next;
+  });
   const nowLocal = (now - localToUtc(date, 0, venue.timezone)) / 60000;
   let nowDrawn = !(nowLocal > hours.open && nowLocal < hours.close);
   for (let t = hours.open; t < hours.close;) {
@@ -253,6 +263,7 @@ function Timeline({ venue, date, courtId, intervals, bookings, now, onFree, onBo
       const end = Math.min(hit.e, hours.close);
       const span = Math.max(1, Math.ceil((end - Math.max(hit.s, t)) / step));
       const b = bookings.get(hit.ref);
+      if (hit.k !== 'block') bookedCount += 1;
       const owed = b ? Math.max(0, b.price - b.paid) : 0;
       // Shape as well as colour: filled = paid, half = part paid, hollow = unpaid.
       const paidDot = b ? (b.paid >= b.price && b.price > 0 ? 'bg-success' : b.paid > 0 ? 'border border-warning bg-[linear-gradient(90deg,var(--warning)_50%,transparent_50%)]' : 'border border-fg-3') : '';
@@ -295,24 +306,70 @@ function Timeline({ venue, date, courtId, intervals, bookings, now, onFree, onBo
         t += step;
         continue;
       }
-      const { rate: price, rule } = rateAt(venue, court, date, start);
-      const peak = Boolean(rule) && price > court.baseRate;
-      rows.push(
+      // Collect the run of consecutive free slots from here.
+      const run: { start: number; price: number; peak: boolean }[] = [];
+      for (let u = start; u < hours.close && !intervals.some((i) => i.s <= u && u < i.e); u += step) {
+        const { rate, rule } = rateAt(venue, court, date, u);
+        run.push({ start: u, price: rate, peak: Boolean(rule) && rate > court.baseRate });
+      }
+      freeTotal += run.length;
+      const freeRow = (r: (typeof run)[number]) => (
         <button
-          key={`free-${start}`}
+          key={`free-${r.start}`}
           type="button"
           data-row
-          onClick={() => onFree(start)}
-          aria-label={`Add booking at ${fmtMinutes(start)}`}
+          onClick={() => onFree(r.start)}
+          aria-label={`Add booking at ${fmtMinutes(r.start)}`}
           className="flex h-11 w-full items-center justify-between rounded border border-dashed border-border px-3 text-sm text-fg-3 hover:border-accent hover:text-fg"
         >
-          <span className="tnum">{fmtMinutes(t)}</span>
-          <span className="tnum">+ {formatKwacha(price)}{peak ? <span className="ml-1 text-[10px] font-medium uppercase text-accent-text">Peak</span> : null}</span>
-        </button>,
+          <span className="tnum">{fmtMinutes(r.start)}</span>
+          <span className="tnum">+ {formatKwacha(r.price)}{r.peak ? <span className="ml-1 text-[10px] font-medium uppercase text-accent-text">Peak</span> : null}</span>
+        </button>
       );
-      t += step;
+      if (run.length === 1 || open.has(start)) {
+        rows.push(...run.map(freeRow));
+        if (run.length > 1) {
+          rows.push(
+            <button key={`fold-${start}`} type="button" onClick={() => toggle(start)} className="w-full px-1 text-left text-xs text-fg-3 hover:text-fg-2">
+              Show less
+            </button>,
+          );
+        }
+      } else {
+        const lo = Math.min(...run.map((r) => r.price));
+        const hi = Math.max(...run.map((r) => r.price));
+        const firstPeak = run.find((r) => r.peak);
+        const end = run[run.length - 1].start + step;
+        rows.push(
+          <button
+            key={`run-${start}`}
+            type="button"
+            data-row
+            onClick={() => toggle(start)}
+            aria-expanded={false}
+            aria-label={`${run.length} free slots from ${fmtMinutes(start)} to ${fmtMinutes(end)}. Show them to add a booking.`}
+            className="flex min-h-11 w-full items-center justify-between gap-2 rounded border border-dashed border-border px-3 py-2 text-left text-sm text-fg-3 hover:border-accent hover:text-fg"
+          >
+            <span className="min-w-0">
+              <span className="block tnum text-fg-2">{fmtRange(start, end)}</span>
+              <span className="block text-xs">
+                {run.length} free · {lo === hi ? formatKwacha(lo) : `${formatKwacha(lo)}–${formatKwacha(hi)}`}/h
+                {firstPeak && firstPeak.start !== start ? ` · peak from ${fmtMinutes(firstPeak.start)}` : firstPeak ? ' · peak' : ''}
+              </span>
+            </span>
+            <span className="shrink-0 text-xs font-medium text-fg-2">+ Add</span>
+          </button>,
+        );
+      }
+      t = run[run.length - 1].start + step;
     }
   }
   if (foldedPast && !rows.some((r) => (r as { key?: string }).key === 'folded')) rows.unshift(<p key="folded" className="px-1 text-xs text-fg-3">Earlier · {foldedPast} empty {foldedPast === 1 ? 'slot' : 'slots'}</p>);
+  rows.unshift(
+    <p key="summary" className="flex items-center justify-between px-1 pb-1 text-xs text-fg-2">
+      <span><span className="font-medium text-fg tnum">{bookedCount}</span> {bookedCount === 1 ? 'booking' : 'bookings'}</span>
+      <span className="tnum">{freeTotal} free {freeTotal === 1 ? 'slot' : 'slots'} left</span>
+    </p>,
+  );
   return <div className="space-y-1">{rows.length ? rows : <p className="text-sm text-fg-3"><CalendarRange size={14} className="inline" /> No slots.</p>}</div>;
 }

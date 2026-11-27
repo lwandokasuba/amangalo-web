@@ -1,9 +1,9 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { Clock, MapPin, Trophy } from 'lucide-react';
+import { Trophy } from 'lucide-react';
 import { StaffLink } from '@/components/venues/StaffLink';
-import { VenueHero, type HeroVariant } from '@/components/venues/VenueHero';
+import { HERO_VARIANTS, VenueHero, type HeroVariant } from '@/components/venues/VenueHero';
 import { VenueBooking } from '@/components/venues/VenueBooking';
 import { SectionTitle } from '@/components/ui/notice';
 import { Pill } from '@/components/ui/status';
@@ -51,31 +51,18 @@ export default async function VenuePage({ params, searchParams }: Props) {
     <div className="space-y-6">
       <VenueHero
         venue={venue}
-        variant={(['A', 'B', 'C', 'D'].includes(searchParams.hero ?? '') ? searchParams.hero : 'auto') as HeroVariant}
-        breadcrumb={(
-          <div className="flex items-center gap-2 text-xs text-fg-3">
-          <Link href="/venues" className="hover:text-fg">Venues</Link><span aria-hidden>/</span><span>{venue.area || venue.city}</span>
-        </div>
-        )}
+        variant={((HERO_VARIANTS as readonly string[]).includes(searchParams.hero ?? '') ? searchParams.hero : 'auto') as HeroVariant}
+        content={{
+          crumbs: [{ href: '/venues', label: 'Venues' }, { label: venue.area || venue.city }],
+          title: venue.name,
+          address: [venue.address, venue.area, venue.city].filter(Boolean).join(', '),
+          price: priceRange(venue),
+          hours: hoursText,
+          badge: venue.status === 'paused' ? <Pill tone="warning" dot>Not taking bookings</Pill> : undefined,
+          whatsappHref: venue.whatsapp ? waLink(venue.whatsapp, `Hi ${venue.name}, I found you on Amangalo.`) : null,
+          actions: <StaffLink slug={venue.slug} ids={staffIds} />,
+        }}
       >
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h1 className="text-xl font-semibold lg:text-2xl">{venue.name}</h1>
-            <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-fg-2">
-              {venue.status === 'paused' ? <Pill tone="warning" dot>Not taking bookings</Pill> : null}
-              <span className="inline-flex items-center gap-1"><MapPin size={14} strokeWidth={1.5} aria-hidden />{[venue.address, venue.area, venue.city].filter(Boolean).join(', ')}</span>
-              <span aria-hidden>·</span><span className="tnum">{priceRange(venue)}</span>
-            </p>
-            <p className="mt-1 flex items-center gap-1 text-xs text-fg-3"><Clock size={12} strokeWidth={1.5} aria-hidden />{hoursText}</p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {venue.whatsapp ? (
-              <a href={waLink(venue.whatsapp, `Hi ${venue.name}, I found you on Amangalo.`)} target="_blank" rel="noopener noreferrer"
-                className="inline-flex h-8 items-center rounded border border-success/60 px-3 text-sm font-medium text-success hover:bg-success/10">WhatsApp</a>
-            ) : null}
-            <StaffLink slug={venue.slug} ids={staffIds} />
-          </div>
-        </div>
         {venue.description ? <p className="max-w-2xl text-sm text-fg-2">{venue.description}</p> : null}
       </VenueHero>
 

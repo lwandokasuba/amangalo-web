@@ -8,7 +8,8 @@ const path = require('node:path');
 
 const BASE = process.env.E2E_BASE ?? 'http://127.0.0.1:3000';
 const AUTH = 'http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1';
-const OUT = __dirname;
+const OUT = process.env.COMPARE_OUT ? path.resolve(process.env.COMPARE_OUT) : __dirname;
+fs.mkdirSync(OUT, { recursive: true });
 const photos = process.argv.slice(2);
 if (!photos.length) throw new Error('Pass photo paths');
 
@@ -87,7 +88,7 @@ async function api(token, p, body, method = 'POST') {
   };
   const phone = { viewport: { width: 360, height: 760 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true };
   const desk = { viewport: { width: 1280, height: 820 }, deviceScaleFactor: 1 };
-  for (const variant of ['A', 'B', 'C', 'D', 'auto']) {
+  for (const variant of ['A', 'B', 'C', 'D', 'C1', 'C2', 'C3', 'C4', 'auto']) {
     for (const scheme of ['light', 'dark']) {
       await take(`hero-${variant}-${scheme}`, { ...phone, colorScheme: scheme }, `${BASE}/venues/${v.slug}${variant === 'auto' ? '' : `?hero=${variant}`}`);
     }
@@ -111,6 +112,17 @@ async function api(token, p, body, method = 'POST') {
   await take('picker-light', { ...phone, colorScheme: 'light' }, `${BASE}/venues/${v.slug}`, picker);
   await take('picker-dark', { ...phone, colorScheme: 'dark' }, `${BASE}/venues/${v.slug}`, picker);
   await take('picker-desktop', { ...desk, colorScheme: 'light', viewport: { width: 1280, height: 1000 } }, `${BASE}/venues/${v.slug}`, picker);
+  await take('desk-compact', { ...phone, colorScheme: 'light' }, `${BASE}/venues/${v.slug}/desk`, async (p) => {
+    await p.goto(`${BASE}/login?next=/venues/${v.slug}/desk`);
+    await p.locator('#email').fill(email);
+    await p.locator('#password').fill(password);
+    await p.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await p.waitForURL(/desk/);
+    await p.getByRole('tab').nth(7 + off).click();
+    await p.getByText('Kabulonga United').first().waitFor();
+    await p.mouse.move(0, 0);
+    await p.evaluate(() => window.scrollTo(0, document.querySelector('[aria-label="Futsal 1"]')?.getBoundingClientRect().top + window.scrollY - 140));
+  });
   await take('venues-list', { ...phone, colorScheme: 'light' }, `${BASE}/venues`);
 
   // Comparison sheet.
@@ -119,12 +131,20 @@ async function api(token, p, body, method = 'POST') {
   ${['A', 'B', 'C', 'D'].map((x) => `<div><div style="padding:4px 0 8px">${{ A: 'A · Blurred backdrop + photo card', B: 'B · Ambient wash only', C: 'C · Dissolving cover', D: 'D · Gallery strip + backdrop' }[x]}</div>
   <img src="hero-${x}-light.jpg" style="width:100%;border-radius:12px;display:block;margin-bottom:12px"><img src="hero-${x}-dark.jpg" style="width:100%;border-radius:12px;display:block"></div>`).join('')}
   </div></body></html>`;
-  fs.writeFileSync(path.join(OUT, 'sheet.html'), html);
+  const overlay = `<!doctype html><html><body style="margin:0;background:#e9e9ec;font:600 14px Inter,system-ui,sans-serif">
+  <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:16px;padding:16px">
+  ${['C', 'C1', 'C2', 'C3', 'C4'].map((x) => `<div><div style="padding:4px 0 8px">${{ C: 'C · Text below photo', C1: 'C1 · Centred on photo', C2: 'C2 · Lower-left on photo', C3: 'C3 · Frosted card', C4: 'C4 · Photo melts into blur' }[x]}</div>
+  <img src="hero-${x}-light.jpg" style="width:100%;border-radius:12px;display:block;margin-bottom:12px"><img src="hero-${x}-dark.jpg" style="width:100%;border-radius:12px;display:block"></div>`).join('')}
+  </div></body></html>`;
   const sp = await browser.newPage({ viewport: { width: 1500, height: 900 } });
-  await sp.goto(`file://${path.join(OUT, 'sheet.html')}`);
-  await sp.waitForTimeout(800);
-  await sp.screenshot({ path: path.join(OUT, 'compare-heroes.jpg'), type: 'jpeg', quality: 82, fullPage: true });
-  fs.unlinkSync(path.join(OUT, 'sheet.html'));
+  for (const [name, doc, width] of [['compare-heroes', html, 1500], ['compare-overlay', overlay, 1800]]) {
+    fs.writeFileSync(path.join(OUT, 'sheet.html'), doc);
+    await sp.setViewportSize({ width, height: 900 });
+    await sp.goto(`file://${path.join(OUT, 'sheet.html')}`);
+    await sp.waitForTimeout(800);
+    await sp.screenshot({ path: path.join(OUT, `${name}.jpg`), type: 'jpeg', quality: 82, fullPage: true });
+    fs.unlinkSync(path.join(OUT, 'sheet.html'));
+  }
   await browser.close();
   console.log('done', v.slug);
 })().catch((e) => { console.error(e); process.exit(1); });

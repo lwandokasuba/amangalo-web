@@ -84,8 +84,11 @@ async function anonToken() {
   await step('Walk-in booking from the desk in three taps', async () => {
     await owner.goto(`${BASE}/venues/${slug}/desk`);
     await owner.getByRole('tab').nth(8).click(); // tomorrow (desk shows the past week first)
-    const free = owner.locator('button[aria-label^="Add booking at"]:not([disabled])');
-    await free.first().waitFor();
+    // Free time is summarized into runs; open the first run to pick a slot.
+    const run = owner.locator('button[aria-label*="free slots from"]:visible').first();
+    await run.waitFor();
+    await run.click();
+    const free = owner.locator('button[aria-label^="Add booking at"]:visible');
     await free.first().click();
     const d = owner.getByRole('dialog');
     await d.locator('#wi-name').fill('Kalingalinga FC');
@@ -221,15 +224,23 @@ async function anonToken() {
     await owner.locator('#names').fill('Lions\nEagles\nBuffaloes\nCheetahs');
     await owner.getByRole('button', { name: /^Create$/ }).click();
     await owner.waitForURL(/\/manage\?share=1/, { timeout: 30000 });
+    // The share sheet opens (lazily) after create; close it once it's there.
+    await owner.getByRole('dialog', { name: 'Share' }).waitFor();
     await owner.keyboard.press('Escape');
+    await owner.getByRole('dialog', { name: 'Share' }).waitFor({ state: 'detached' });
     await owner.getByRole('tab', { name: 'Venue' }).click();
     await owner.getByRole('button', { name: 'Preview schedule' }).waitFor();
     const planRes = owner.waitForResponse((r) => r.url().includes('/auto-schedule'));
     await owner.getByRole('button', { name: 'Preview schedule' }).click();
     const plan = await (await planRes).json();
+    if (!plan.placed?.length) console.log('  plan:', JSON.stringify(plan).slice(0, 400));
     await owner.getByText(/of 6 fixtures fit/).waitFor();
     await shot(owner, 'v07-mobile-auto-schedule');
-    await owner.getByRole('button', { name: /^Schedule \d+ fixtures$/ }).click();
+    await owner.getByRole('button', { name: /^Schedule \d+ fixtures$/ }).click({ timeout: 10000 }).catch(async (e) => {
+      await shot(owner, 'fail-schedule');
+      console.log('  buttons:', (await owner.getByRole('button').allInnerTexts()).filter(Boolean).slice(-8).join(' | '));
+      throw e;
+    });
     await owner.getByText(/fixtures scheduled/).waitFor({ timeout: 30000 });
     const first = plan.placed[0];
     const avail = await (await fetch(`${BASE}/api/venues/${venueId}/availability?date=${first.date}`)).json();

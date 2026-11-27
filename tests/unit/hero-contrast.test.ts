@@ -33,3 +33,14 @@ describe.each([['dark', "[data-theme='dark']"], ['light', "[data-theme='light']"
     }
   });
 });
+
+describe('text on photos (overlay heroes)', () => {
+  it('white text on a ≥0.55 black scrim passes over a pure white photo', () => {
+    const composite = mix([0, 0, 0], [255, 255, 255], 0.55);
+    expect(ratio([255, 255, 255], composite)).toBeGreaterThanOrEqual(4.5);
+  });
+  it('still passes in Lite mode, where the scrim sits over the light page background', () => {
+    const light = rgb(tokens("[data-theme='light']").bg);
+    expect(ratio([255, 255, 255], mix([0, 0, 0], light, 0.55))).toBeGreaterThanOrEqual(4.5);
+  });
+});
