@@ -25,12 +25,13 @@ For futsal and basketball courts, sports centres, pool halls and gaming lounges 
   - a request queue with holds that count down
   - three-tap walk-in and phone bookings
   - mark paid (cash, MTN or Airtel reference) or send a MoMo payment request
-  - check-in, no-show and move
-  - weekly recurring bookings
+  - check-in, no-show, **move** (any day, court, time or length; the price follows the new slot, payments stay) and **swap** two bookings in one step
+  - **regular bookings** (the Regulars button): a team's weekly night or a company's staff games, on one or more weekdays for up to 26 weeks. Each regular booking has its sessions, total, paid and owed. Staff can record one payment for the block (it pays sessions oldest first), change the time, court or day from any session on (clashes stay put and are listed), extend, or end it
   - **Block time**, which lists affected bookings, cancels them and gives one WhatsApp button per customer
   - a running total of booked slots, money expected and money collected
-- **Players** open the venue page and see a live availability grid with prices. They request a slot with only a name and phone (no account), then get a booking link at `/b/…` with live status, deposit payment, `.ics` export, team sharing and self-cancellation before the cutoff.
+- **Players** open the venue page and see a live availability grid with prices. They request a slot with only a name and phone (no account), then get a booking link at `/b/…` with live status, deposit payment, `.ics` export, team sharing and self-cancellation before the cutoff. Before the same cutoff they can **change the time** to any free slot of the same length, or **swap with another team**: enter the other team's booking ref, and the other team accepts from its own link. Both slots trade in one transaction and each team keeps what it paid.
 - **Competitions at venues:** in a competition's Manage → Venue tab, choose days, a time window, courts, match length and rest. Preview, then schedule. Fixtures are placed into free court slots without double-booking a court or a team, and knockout rounds come after their feeder matches. They then show on the venue desk and block those slots publicly.
+- **Leagues in teams' own slots:** link a team's regular booking to a league team (Regulars → League team), then tick **Play in teams' regular slots first** when scheduling. Each match goes into the home team's slot, then the away team's, then another league team's slot, and two back-to-back slots on one court join up for a longer match. The match moves when its booking moves. If the booking is cancelled, or one of two joined slots changes, the match goes back to unscheduled and the other team keeps its slot.
 - **No double bookings:** each venue-day has one lock document (`venues/{id}/days/{YYYYMMDD}`). Every booking change runs in a Firestore transaction that re-checks overlaps. Request IDs make retries idempotent, and creating a booking is never queued offline.
 - **Privacy:** customer names and phones live in `bookings`, which no client can read under the security rules. The public grid returns only slot state and price. A daily cron removes phone numbers 12 months after the booking.
 
@@ -94,7 +95,7 @@ With `NEXT_PUBLIC_USE_EMULATORS=1` the browser talks to the emulators, and the `
 | --- | --- |
 | `npm test` | Unit tests: format engine, name parsing, WCAG contrast of the theme tokens |
 | `npm run test:rules` | Security-rules tests (starts the emulators itself) |
-| `npm run e2e` | Playwright flows against a running `next start` with emulators (and `PAYMENTS_FAKE=1`). Competitions: create, share, live scores, knockout to champion, leaderboard, join/report/confirm/dispute, account linking, Lite mode, themes, offline, OG image. Venues: create venue, deposit and payments setup, walk-in, concurrent double-booking (one 201, one 409), player request, accept, MoMo deposit, signed/forged webhook, hold expiry via cron, power-cut block, fixture auto-scheduling. Screenshots go to `e2e/screenshots/` |
+| `npm run e2e` | Playwright flows against a running `next start` with emulators (and `PAYMENTS_FAKE=1`). Competitions: create, share, live scores, knockout to champion, leaderboard, join/report/confirm/dispute, account linking, Lite mode, themes, offline, OG image. Venues: create venue, deposit and payments setup, walk-in, concurrent double-booking (one 201, one 409), player request, accept, MoMo deposit, signed/forged webhook, hold expiry via cron, power-cut block, fixture auto-scheduling. Flexible bookings (`e2e/flexible.cjs`): 26-week company bookings, block payments, moving a whole series, player reschedule, staff and team-to-team swaps, league matches in teams' slots. Screenshots go to `e2e/screenshots/` |
 | `npm run lint` / `npm run typecheck` | ESLint (`next/core-web-vitals`) and `tsc` |
 | `npm run analyze` | Production build with the bundle analyzer |
 

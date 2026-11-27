@@ -166,6 +166,8 @@ export interface Booking {
   payments: PaymentEntry[];
   holdExpiresAt: number | null;
   seriesId: string | null;
+  /** A league match played in this slot (the team lent its booking to the league). */
+  fixture?: { competitionId: string; matchId: string; label: string } | null;
   note: string;
   checkedInAt: number | null;
   cancelReason: string | null;
@@ -173,6 +175,40 @@ export interface Booking {
   createdBy: string | null;
   createdAt: number;
   updatedAt: number;
+}
+
+/** A long-term booking: same court and time on one or more weekdays, e.g. a company's staff games. */
+export interface Series {
+  id: string;
+  courtId: string;
+  weekdays: number[];
+  startMin: number;
+  endMin: number;
+  from: string;
+  until: string | null;
+  weeks: number;
+  customerName: string;
+  customerPhone: string | null;
+  note: string;
+  /** League team this series belongs to: its slots can host that team's fixtures. */
+  team: { competitionId: string; participantId: string; competitionName: string; teamName: string } | null;
+  active: boolean;
+  materialisedTo: string;
+  createdBy: string;
+  createdAt: number;
+  updatedAt?: number;
+}
+
+/** One team offers to trade slots with another; the other team accepts from its own booking link. */
+export interface SwapOffer {
+  id: string;
+  fromId: string;
+  toId: string;
+  fromName: string;
+  toName: string;
+  status: 'open' | 'accepted' | 'declined' | 'withdrawn' | 'expired';
+  expiresAt: number;
+  createdAt: number;
 }
 
 export type SlotState = 'free' | 'held' | 'busy' | 'closed' | 'past';
@@ -188,6 +224,8 @@ export const VENUE_LIMITS = {
   closures: 20,
   maxDurationMin: 6 * 60,
   maxAdvanceDays: 90,
+  /** Long-term bookings: up to six months of weeks. */
+  seriesWeeks: 26,
   historyMax: 20,
   openRequestsPerSession: 2,
   photos: 6,

@@ -14,7 +14,7 @@ export type HeroVariant = (typeof HERO_VARIANTS)[number] | 'auto';
 type Overlay = 'C1' | 'C2' | 'C3' | 'C4';
 
 /** Shipped default on phones (chosen after comparing; see docs). */
-export const MOBILE_DEFAULT: Overlay = 'C1';
+export const MOBILE_DEFAULT: Overlay = 'C2';
 
 export interface HeroContent {
   crumbs: { href?: string; label: string }[];

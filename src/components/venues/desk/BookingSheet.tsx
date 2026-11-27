@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { MessageCircle } from 'lucide-react';
+import { ArrowLeftRight, CalendarClock, MessageCircle, Repeat, Trophy } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Field, Input, Select } from '@/components/ui/field';
 import { Notice } from '@/components/ui/notice';
@@ -10,15 +10,23 @@ import { Sheet } from '@/components/ui/sheet';
 import { api, ApiError, QueuedError } from '@/lib/client/api';
 import { cancelText, confirmationText, guessNetwork, reminderText, waLink } from '@/lib/venues/messages';
 import { formatKwacha } from '@/lib/venues/pricing';
-import { fmtDate, fmtRange } from '@/lib/venues/time';
+import { addDays, fmtDate, fmtRange, todayIn } from '@/lib/venues/time';
+import { VENUE_LIMITS } from '@/lib/venues/types';
 import type { Venue } from '@/lib/venues/types';
 import { STATUS_TEXT } from '../BookingPage';
+import { SlotChooser, type ChosenSlot } from '../SlotChooser';
 import type { DeskBooking } from './types';
 import { METHOD_LABEL } from './shared';
 
-export default function BookingSheet({ venue, booking: b, role, onClose, onDone }: {
-  venue: Venue; booking: DeskBooking; role: 'owner' | 'manager' | 'staff'; onClose: () => void; onDone: () => void;
+export default function BookingSheet({ venue, booking: b, role, dayBookings, onClose, onDone, onOpenSeries }: {
+  venue: Venue; booking: DeskBooking; role: 'owner' | 'manager' | 'staff'; dayBookings: DeskBooking[];
+  onClose: () => void; onDone: () => void; onOpenSeries: (seriesId: string) => void;
 }) {
+  const [mode, setMode] = useState<'move' | 'swap' | null>(null);
+  const [to, setTo] = useState<ChosenSlot | null>(null);
+  const [length, setLength] = useState(b.endMin - b.startMin);
+  const [swapWith, setSwapWith] = useState('');
+  const [swapCode, setSwapCode] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [payOpen, setPayOpen] = useState(false);
@@ -34,11 +42,17 @@ export default function BookingSheet({ venue, booking: b, role, onClose, onDone 
   const isBlock = b.kind === 'block';
   const started = Date.now() >= b.startAt + 10 * 60000;
 
-  const run = async (key: string, path: string, body: unknown = {}, opts: { queue?: boolean; close?: boolean } = {}) => {
+  const today = todayIn(venue.timezone);
+  const moveDates = Array.from({ length: VENUE_LIMITS.maxAdvanceDays + 1 }, (_, i) => addDays(today, i));
+  const movable = !isBlock && ['pending', 'awaiting_payment', 'confirmed'].includes(b.status) && b.startAt > Date.now();
+  const swappable = dayBookings.filter((x) => x.id !== b.id && x.kind === 'booking' && ['pending', 'awaiting_payment', 'confirmed'].includes(x.status) && x.startAt > Date.now());
+  const courtName = (id: string) => venue.courts.find((c) => c.id === id)?.name ?? 'Court';
+
+  const run = async (key: string, path: string, body: unknown = {}, opts: { queue?: boolean; close?: boolean; method?: 'PATCH' } = {}) => {
     setBusy(key);
     setError(null);
     try {
-      await api(`/api/venues/${venue.id}/bookings/${b.id}/${path}`, { body, queueOffline: opts.queue });
+      await api(`/api/venues/${venue.id}/bookings/${b.id}${path ? `/${path}` : ''}`, { body, queueOffline: opts.queue, method: opts.method });
       if (opts.close !== false) onDone();
     } catch (err) {
       if (err instanceof QueuedError) { setError(err.message); return; }
@@ -57,6 +71,19 @@ export default function BookingSheet({ venue, booking: b, role, onClose, onDone 
           {!isBlock ? <span className="text-xs text-fg-3">Ref <span className="font-mono">{b.code}</span> · {b.source.replace('_', '-')}</span> : null}
           {b.checkedInAt ? <Pill tone="success">Checked in</Pill> : null}
         </div>
+
+        {b.fixture ? (
+          <p className="flex items-center gap-2 rounded-md border border-accent/50 bg-accent-soft px-3 py-2 text-sm">
+            <Trophy size={16} strokeWidth={1.5} aria-hidden className="shrink-0 text-accent" />
+            <span>League match in this slot: <span className="font-medium">{b.fixture.label}</span>. Moving the booking moves the match.</span>
+          </p>
+        ) : null}
+        {b.seriesId ? (
+          <button type="button" onClick={() => onOpenSeries(b.seriesId!)} className="flex w-full items-center justify-between gap-2 rounded-md border border-border px-3 py-2 text-left text-sm hover:bg-hover">
+            <span className="flex items-center gap-2"><Repeat size={16} strokeWidth={1.5} aria-hidden className="text-fg-3" /> Part of a regular booking</span>
+            <span className="text-fg-3">Manage all sessions →</span>
+          </button>
+        ) : null}
 
         {!isBlock ? (
           <dl className="divide-y divide-border rounded-md border border-border text-sm">
@@ -110,6 +137,49 @@ export default function BookingSheet({ venue, booking: b, role, onClose, onDone 
             {b.status === 'confirmed' && !b.checkedInAt ? <Button variant="secondary" loading={busy === 'checkin'} onClick={() => run('checkin', 'check-in', {}, { queue: true })}>Check in</Button> : null}
             {b.status === 'confirmed' && started && !b.checkedInAt ? <Button variant="secondary" loading={busy === 'noshow'} onClick={() => run('noshow', 'no-show')}>No-show</Button> : null}
           </div>
+        ) : null}
+
+        {movable ? (
+          <div className="grid grid-cols-2 gap-2">
+            <Button variant={mode === 'move' ? 'primary' : 'secondary'} onClick={() => { setMode(mode === 'move' ? null : 'move'); setTo(null); }}><CalendarClock size={16} strokeWidth={1.5} aria-hidden /> Move</Button>
+            <Button variant={mode === 'swap' ? 'primary' : 'secondary'} onClick={() => setMode(mode === 'swap' ? null : 'swap')}><ArrowLeftRight size={16} strokeWidth={1.5} aria-hidden /> Swap</Button>
+          </div>
+        ) : null}
+
+        {mode === 'move' ? (
+          <section aria-label="Move booking" className="space-y-3 rounded-md border border-border p-3">
+            <Field label="Length" htmlFor="mv-len">
+              <Select id="mv-len" value={length} onChange={(e) => { setLength(Number(e.target.value)); setTo(null); }}>
+                {[...new Set([b.endMin - b.startMin, venue.slotMinutes, 60, 90, 120, 180])].filter((m) => m >= venue.slotMinutes && m % venue.slotMinutes === 0).sort((x, y) => x - y)
+                  .map((m) => <option key={m} value={m}>{m} min{m === b.endMin - b.startMin ? ' (now)' : ''}</option>)}
+              </Select>
+            </Field>
+            <SlotChooser venueId={venue.id} dates={moveDates} today={today} length={length} slotMinutes={venue.slotMinutes} current={b} value={to} onChange={setTo} />
+            <Button className="w-full" disabled={!to} loading={busy === 'move'} onClick={() => to && run('move', '', { courtId: to.courtId, date: to.date, startMin: to.startMin, endMin: to.endMin }, { method: 'PATCH' })}>
+              {to ? `Move to ${fmtDate(to.date)} · ${fmtRange(to.startMin, to.endMin)} · ${courtName(to.courtId)}` : 'Pick a new time'}
+            </Button>
+            {to && !b.priceOverride && Math.round(to.price) !== b.price ? <p className="text-xs text-fg-3">New price {formatKwacha(Math.round(to.price))} (was {formatKwacha(b.price)}). Payments stay with the booking.</p> : null}
+          </section>
+        ) : null}
+
+        {mode === 'swap' ? (
+          <form aria-label="Swap booking" className="space-y-3 rounded-md border border-border p-3" onSubmit={(e) => { e.preventDefault(); void run('swap', 'swap', swapWith ? { withBookingId: swapWith } : { code: swapCode.trim() }); }}>
+            <p className="text-sm text-fg-2">{b.customerName} takes the other slot and they take this one. Each keeps what they’ve paid.</p>
+            {swappable.length ? (
+              <Field label="Swap with a booking on this day" htmlFor="sw-with">
+                <Select id="sw-with" value={swapWith} onChange={(e) => setSwapWith(e.target.value)}>
+                  <option value="">Choose…</option>
+                  {swappable.sort((x, y) => x.startAt - y.startAt).map((x) => <option key={x.id} value={x.id}>{fmtRange(x.startMin, x.endMin)} · {courtName(x.courtId)} · {x.customerName}</option>)}
+                </Select>
+              </Field>
+            ) : null}
+            {!swapWith ? (
+              <Field label={swappable.length ? 'Or another day: their booking ref' : 'Their booking ref'} htmlFor="sw-code">
+                <Input id="sw-code" value={swapCode} onChange={(e) => setSwapCode(e.target.value.toUpperCase())} maxLength={8} placeholder="e.g. K7P2QD" className="font-mono" />
+              </Field>
+            ) : null}
+            <Button type="submit" className="w-full" loading={busy === 'swap'} disabled={!swapWith && swapCode.trim().length < 4}>Swap slots</Button>
+          </form>
         ) : null}
 
         {payOpen ? (

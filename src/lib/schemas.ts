@@ -181,15 +181,39 @@ export const moveBookingSchema = z.object({ courtId: z.string().min(1).max(20), 
 export const collectSchema = z.object({ phone: phone.min(9), network: z.enum(['mtn', 'airtel', 'zamtel']), amount: kwacha.optional() });
 export const seriesSchema = z.object({
   courtId: z.string().min(1).max(20),
-  weekday: z.number().int().min(0).max(6),
+  /** Legacy single day; `weekdays` wins when both are sent. */
+  weekday: z.number().int().min(0).max(6).optional(),
+  weekdays: z.array(z.number().int().min(0).max(6)).min(1).max(7).optional(),
   startMin: minute,
   endMin: minute,
   from: dateStr,
   until: dateStr.nullable().default(null),
   customerName: z.string().trim().min(1).max(40),
   customerPhone: phone.optional().nullable(),
-  weeks: z.number().int().min(1).max(12).default(8),
+  note: z.string().trim().max(80).default(''),
+  weeks: z.number().int().min(1).max(26).default(8),
+}).transform(({ weekday, weekdays, ...rest }) => ({ ...rest, weekdays: [...new Set(weekdays ?? (weekday != null ? [weekday] : []))].sort() }))
+  .refine((v) => v.weekdays.length > 0, { message: 'Pick at least one day', path: ['weekdays'] });
+const payment = z.object({
+  amount: z.number().finite().min(1).max(1_000_000),
+  method: z.enum(['cash', 'mtn', 'airtel', 'zamtel', 'bank', 'other']),
+  ref: z.string().trim().max(40).default(''),
 });
+export const seriesActionSchema = z.discriminatedUnion('action', [
+  /** Every session from `fromDate` moves to a new court, time and/or weekday. */
+  z.object({ action: z.literal('move'), fromDate: dateStr, courtId: z.string().min(1).max(20), startMin: minute, endMin: minute, weekdays: z.array(z.number().int().min(0).max(6)).min(1).max(7).optional() }),
+  /** Cancel every session from `fromDate` on. */
+  z.object({ action: z.literal('end'), fromDate: dateStr, reason: z.string().trim().max(80).default('') }),
+  z.object({ action: z.literal('extend'), weeks: z.number().int().min(1).max(26) }),
+  /** One payment for the whole block, spread over unpaid sessions oldest first. */
+  z.object({ action: z.literal('pay'), ...payment.shape }),
+  z.object({ action: z.literal('team'), competitionId: z.string().max(40).nullable(), participantId: z.string().max(40).nullable() }),
+  z.object({ action: z.literal('rename'), customerName: z.string().trim().min(1).max(40), customerPhone: phone.optional().nullable() }),
+]);
+export const swapSchema = z.object({ withBookingId: z.string().min(1).max(40).optional(), code: z.string().trim().min(4).max(8).optional() })
+  .refine((v) => v.withBookingId || v.code, { message: 'Pick a booking or enter its ref' });
+export const swapOfferSchema = z.object({ code: z.string().trim().min(4).max(8) });
+export const swapReplySchema = z.object({ offerId: z.string().min(1).max(40), accept: z.boolean() });
 export const venueInviteSchema = z.object({ role: z.enum(['manager', 'staff']) });
 export const connectPaymentsSchema = z.object({
   provider: z.enum(['pawapay', 'fake']),
@@ -203,9 +227,11 @@ export const autoScheduleSchema = z.object({
   weekdays: z.array(z.number().int().min(0).max(6)).min(1).max(7),
   windowFrom: minute,
   windowTo: minute,
-  courtIds: z.array(z.string().max(20)).min(1).max(12),
+  courtIds: z.array(z.string().max(20)).max(12),
   matchMinutes: z.number().int().min(15).max(240),
   restMinutes: z.number().int().min(0).max(24 * 60),
+  /** Play matches in teams' own weekly slots (series linked to the league) before free court time. */
+  useTeamSlots: z.boolean().default(false),
   apply: z.boolean().default(false),
   planHash: z.string().max(80).optional(),
 });

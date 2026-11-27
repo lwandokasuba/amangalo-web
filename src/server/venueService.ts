@@ -5,12 +5,13 @@ import type { z } from 'zod';
 import type { Competition, Match } from '@/lib/models';
 import type {
   autoScheduleSchema, blockSchema, collectSchema, connectPaymentsSchema, createBookingSchema, createVenueSchema,
-  moveBookingSchema, recordPaymentSchema, seriesSchema, updateVenueSchema,
+  moveBookingSchema, recordPaymentSchema, seriesActionSchema, seriesSchema, updateVenueSchema,
 } from '@/lib/schemas';
 import {
-  ACTIVE_STATUSES, depositFor, expandWeekly, findConflict, localToUtc, normalizePhone, placeFixtures, priceBooking,
-  removeRef, scheduleDates, SlotError, todayIn, upsert, validateSlot, VENUE_LIMITS,
-  type Booking, type BookingStatus, type DayDoc, type FixtureInput, type Interval, type PaymentEntry, type Venue,
+  ACTIVE_STATUSES, addDays, depositFor, expandWeekly, findConflict, localToUtc, normalizePhone, placeFixtures, priceBooking,
+  removeRef, sameWeekOn, scheduleDates, SlotError, todayIn, upsert, validateSlot, VENUE_LIMITS, weekday,
+  type Booking, type BookingStatus, type DayDoc, type FixtureInput, type Interval, type PaymentEntry, type Series,
+  type SwapOffer, type TeamSlot, type Venue,
 } from '@/lib/venues';
 import type { Caller } from './auth';
 import { adminDb } from './firebaseAdmin';
@@ -210,6 +211,8 @@ interface CreateOpts {
   kind?: Booking['kind'];
   /** Skip the public rate limits (series expansion). */
   internal?: boolean;
+  /** Don't bump caches; the caller touches every date once at the end. */
+  quiet?: boolean;
 }
 
 export async function createBooking(caller: Caller, venueId: string, input: z.output<typeof createBookingSchema>, opts: CreateOpts = {}) {
@@ -299,7 +302,7 @@ export async function createBooking(caller: Caller, venueId: string, input: z.ou
     return { booking, token: manageToken(venueId, id, secret), created: true };
   });
 
-  if (result.created) await touchVenue(venueId, [input.date]);
+  if (result.created && !opts.quiet) await touchVenue(venueId, [input.date]);
   return { id: result.booking.id, code: result.booking.code, status: result.booking.status, token: result.token, price: result.booking.price, depositDue: result.booking.depositDue };
 }
 
@@ -309,14 +312,22 @@ type Mutator = (b: Booking, venue: Venue, day: DayDoc, now: number) => void | Pr
 async function mutateBooking(venueId: string, bookingId: string, mutate: Mutator, extraDates: string[] = []) {
   const now = Date.now();
   const touched = new Set<string>(extraDates);
+  const comps = new Set<string>();
   const out = await adminDb.runTransaction(async (tx) => {
+    comps.clear();
     const venue = await loadVenue(venueId, tx);
     const snap = await tx.get(bookingsRef(venueId).doc(bookingId));
     if (!snap.exists) throw notFound('Booking not found.');
     const b = { ...(snap.data() as Booking), id: bookingId };
     const day = await readDay(tx, venueId, b.date);
+    const wasActive = ACTIVE_STATUSES.includes(b.status);
     await mutate(b, venue, day, now);
     b.updatedAt = now;
+    if (wasActive && !ACTIVE_STATUSES.includes(b.status) && b.fixture) {
+      const follow = await followFixtures(tx, venue, [b]);
+      follow.write();
+      follow.comps.forEach((c) => comps.add(c));
+    }
     if (ACTIVE_STATUSES.includes(b.status)) day.busy[b.courtId] = upsert(day.busy[b.courtId], intervalFor(b));
     else if (b.status === 'completed' || b.status === 'no_show') { /* keep history in the past day */ }
     else day.busy[b.courtId] = removeRef(day.busy[b.courtId], b.id);
@@ -326,6 +337,7 @@ async function mutateBooking(venueId: string, bookingId: string, mutate: Mutator
     return b;
   });
   await touchVenue(venueId, [...touched]);
+  for (const c of comps) await touchCompetition(c);
   return out;
 }
 
@@ -424,37 +436,284 @@ export async function voidPayment(caller: Caller, venueId: string, bookingId: st
   });
 }
 
-export async function moveBooking(caller: Caller, venueId: string, bookingId: string, to: z.output<typeof moveBookingSchema>) {
-  const now = Date.now();
-  const out = await adminDb.runTransaction(async (tx) => {
-    const venue = await loadVenue(venueId, tx);
-    requireRole(venue, caller, 'staff');
-    const snap = await tx.get(bookingsRef(venueId).doc(bookingId));
-    if (!snap.exists) throw notFound('Booking not found.');
-    const b = { ...(snap.data() as Booking), id: bookingId };
-    if (!ACTIVE_STATUSES.includes(b.status)) throw badRequest('This booking is no longer active.');
-    const { court, startAt, endAt } = asSlotError(() => validateSlot(venue, to, now, { staff: true }));
-    const fromDay = await readDay(tx, venueId, b.date);
-    const toDay = to.date === b.date ? fromDay : await readDay(tx, venueId, to.date);
-    if (findConflict(toDay.busy[to.courtId], { s: to.startMin, e: to.endMin }, now, b.id)) throw conflict('That slot is taken.');
-    const oldDate = b.date;
-    fromDay.busy[b.courtId] = removeRef(fromDay.busy[b.courtId], b.id);
-    const priced = priceBooking(venue, court, to.date, to.startMin, to.endMin);
-    Object.assign(b, {
-      courtId: to.courtId, date: to.date, startMin: to.startMin, endMin: to.endMin, startAt, endAt,
-      price: b.priceOverride ? b.priceOverride.amount : priced.total,
-      priceLines: priced.lines,
-      updatedAt: now,
+/* ------------------------------------------------------------------ */
+/* Rescheduling and swaps                                              */
+/* ------------------------------------------------------------------ */
+
+type Slot = { courtId: string; date: string; startMin: number; endMin: number };
+
+/** Days read inside one transaction, written back together (all reads happen before writes). */
+function dayCache(tx: Transaction, venueId: string) {
+  const days = new Map<string, DayDoc>();
+  return {
+    async get(date: string) {
+      if (!days.has(date)) days.set(date, await readDay(tx, venueId, date));
+      return days.get(date)!;
+    },
+    writeAll() { for (const d of days.values()) writeDay(tx, venueId, d); },
+    dates: () => [...days.keys()],
+  };
+}
+
+/** Free when nothing live overlaps, ignoring the bookings that are moving. */
+function slotFree(day: DayDoc, to: Slot, now: number, ignore: string[]) {
+  return !findConflict((day.busy[to.courtId] ?? []).filter((i) => !ignore.includes(i.ref)), { s: to.startMin, e: to.endMin }, now);
+}
+
+/** Points the booking at a new slot and reprices it (a manual price override stays). */
+function reslot(venue: Venue, b: Booking, to: Slot, startAt: number, endAt: number) {
+  const court = venue.courts.find((c) => c.id === to.courtId)!;
+  const priced = priceBooking(venue, court, to.date, to.startMin, to.endMin);
+  Object.assign(b, {
+    courtId: to.courtId, date: to.date, startMin: to.startMin, endMin: to.endMin, startAt, endAt,
+    price: b.priceOverride ? b.priceOverride.amount : priced.total,
+    priceLines: priced.lines,
+  });
+  if (b.status === 'awaiting_payment') b.depositDue = depositFor(venue, b.price);
+}
+
+const courtLabel = (venue: Venue, courtId: string) => `${venue.name} · ${venue.courts.find((c) => c.id === courtId)?.name ?? 'Court'}`;
+
+/**
+ * League matches follow the slot that hosts them. A match in one booking moves with it; a match
+ * spread over several bookings (or whose booking is cancelled) goes back to "needs a slot".
+ * Reads only: call before any write in the transaction, then call `write()`.
+ */
+async function followFixtures(tx: Transaction, venue: Venue, moved: Booking[]) {
+  const writes: (() => void)[] = [];
+  const comps = new Set<string>();
+  for (const b of moved) {
+    if (!b.fixture) continue;
+    const { competitionId, matchId } = b.fixture;
+    comps.add(competitionId);
+    const mRef = matchesRef(competitionId).doc(matchId);
+    const mSnap = await tx.get(mRef);
+    if (!mSnap.exists) { b.fixture = null; continue; }
+    const m = mSnap.data() as Match;
+    const hosts = m.hostBookingIds ?? [];
+    if (ACTIVE_STATUSES.includes(b.status) && hosts.length === 1 && hosts[0] === b.id) {
+      const len = m.endAt && m.scheduledAt ? m.endAt - m.scheduledAt : b.endAt - b.startAt;
+      const at = { scheduledAt: b.startAt, endAt: b.startAt + len, courtId: b.courtId, slotDate: b.date, venue: courtLabel(venue, b.courtId) };
+      writes.push(() => tx.update(mRef, at));
+      continue;
+    }
+    const others = hosts.filter((id) => !moved.some((x) => x.id === id));
+    writes.push(() => {
+      tx.update(mRef, { scheduledAt: null, endAt: null, venueId: null, courtId: null, slotDate: null, venue: null, hostBookingIds: null });
+      for (const id of others) tx.set(bookingsRef(venue.id).doc(id), { fixture: null }, { merge: true });
     });
-    b.history = withHistory(b, entry(caller, venue, 'moved'));
+    b.history = withHistory(b, { ...entry(null, venue, 'fixture_released'), note: b.fixture.label });
+    b.fixture = null;
+  }
+  return { write: () => writes.forEach((w) => w()), comps: [...comps] };
+}
+
+async function loadActive(tx: Transaction, venueId: string, id: string) {
+  const snap = await tx.get(bookingsRef(venueId).doc(id));
+  if (!snap.exists) throw notFound('Booking not found.');
+  const b = { ...(snap.data() as Booking), id };
+  if (!ACTIVE_STATUSES.includes(b.status) || b.kind !== 'booking') throw badRequest('This booking is no longer active.');
+  return b;
+}
+
+/** A customer may change a confirmed booking only before the venue's cancel cutoff. */
+function customerMayChange(venue: Venue, b: Booking, now: number) {
+  if (b.status === 'confirmed' && b.startAt - venue.cancelCutoffHours * HOUR < now) {
+    throw forbidden(`Too late to change online (cutoff is ${venue.cancelCutoffHours}h before). Message the venue.`);
+  }
+  if (b.startAt <= now) throw badRequest('This booking has started.');
+}
+
+interface MoveActor { caller: Caller | null; staff: boolean; name?: string }
+
+async function relocate(venueId: string, bookingId: string, to: Slot, actor: MoveActor) {
+  const now = Date.now();
+  const comps = new Set<string>();
+  const out = await adminDb.runTransaction(async (tx) => {
+    comps.clear();
+    const venue = await loadVenue(venueId, tx);
+    if (actor.staff) requireRole(venue, actor.caller!, 'staff');
+    const b = await loadActive(tx, venueId, bookingId);
+    if (!actor.staff) {
+      customerMayChange(venue, b, now);
+      if (to.endMin - to.startMin !== b.endMin - b.startMin) throw badRequest('Pick a slot of the same length.');
+      if (b.fixture) throw forbidden('A league match is played in this slot. Ask the organiser to move it.');
+    }
+    const { startAt, endAt } = asSlotError(() => validateSlot(venue, to, now, { staff: actor.staff }));
+    const days = dayCache(tx, venueId);
+    const fromDay = await days.get(b.date);
+    const toDay = await days.get(to.date);
+    if (!slotFree(toDay, to, now, [b.id])) throw conflict('That slot is taken.');
+    const oldDate = b.date;
+    const was = `${b.date} ${b.startMin}`;
+    fromDay.busy[b.courtId] = removeRef(fromDay.busy[b.courtId], b.id);
+    reslot(venue, b, to, startAt, endAt);
+    b.updatedAt = now;
+    b.history = withHistory(b, { ...entry(actor.staff ? actor.caller : null, venue, actor.staff ? 'moved' : 'rescheduled'), byName: actor.name ?? (actor.staff ? actorName(actor.caller, venue) : b.customerName), note: `from ${was}` });
+    const follow = await followFixtures(tx, venue, [b]);
     toDay.busy[to.courtId] = upsert(toDay.busy[to.courtId], intervalFor(b));
-    writeDay(tx, venueId, fromDay);
-    if (toDay !== fromDay) writeDay(tx, venueId, toDay);
+    days.writeAll();
+    follow.write();
+    follow.comps.forEach((c) => comps.add(c));
     tx.set(bookingsRef(venueId).doc(bookingId), bookingDoc(b), { merge: true });
     return { b, oldDate };
   });
   await touchVenue(venueId, [out.oldDate, out.b.date]);
+  for (const c of comps) await touchCompetition(c);
   return out.b;
+}
+
+export async function moveBooking(caller: Caller, venueId: string, bookingId: string, to: z.output<typeof moveBookingSchema>) {
+  return relocate(venueId, bookingId, to, { caller, staff: true });
+}
+
+/** Customer reschedule from the booking link: same length, free slot, before the cutoff. */
+export async function customerMove(token: string, caller: Caller | null, to: z.output<typeof moveBookingSchema>) {
+  const { venueId, bookingId } = parseToken(token);
+  await getBookingForCustomer(token, caller);
+  await rateLimit(`move:${bookingId}`, 6, HOUR);
+  return relocate(venueId, bookingId, to, { caller, staff: false });
+}
+
+/** Both bookings trade slots in one transaction; each keeps its own payments, prices follow the slot. */
+async function swapIn(tx: Transaction, venue: Venue, a: Booking, b: Booking, now: number, byName: string, by: string | null) {
+  if (a.id === b.id) throw badRequest('Pick a different booking.');
+  const days = dayCache(tx, venue.id);
+  const slotA: Slot = { courtId: a.courtId, date: a.date, startMin: a.startMin, endMin: a.endMin };
+  const slotB: Slot = { courtId: b.courtId, date: b.date, startMin: b.startMin, endMin: b.endMin };
+  const dayA = await days.get(a.date);
+  const dayB = await days.get(b.date);
+  if (!slotFree(dayB, slotB, now, [a.id, b.id]) || !slotFree(dayA, slotA, now, [a.id, b.id])) throw conflict('One of the slots is no longer free.');
+  dayA.busy[a.courtId] = removeRef(dayA.busy[a.courtId], a.id);
+  dayB.busy[b.courtId] = removeRef(dayB.busy[b.courtId], b.id);
+  const [atA, atB] = [{ s: a.startAt, e: a.endAt }, { s: b.startAt, e: b.endAt }];
+  reslot(venue, a, slotB, atB.s, atB.e);
+  reslot(venue, b, slotA, atA.s, atA.e);
+  for (const [x, other] of [[a, b], [b, a]] as const) {
+    x.updatedAt = now;
+    x.history = withHistory(x, { at: now, by, byName, action: 'swapped', note: `with ${other.customerName}` });
+  }
+  const follow = await followFixtures(tx, venue, [a, b]);
+  (await days.get(a.date)).busy[a.courtId] = upsert((await days.get(a.date)).busy[a.courtId], intervalFor(a));
+  (await days.get(b.date)).busy[b.courtId] = upsert((await days.get(b.date)).busy[b.courtId], intervalFor(b));
+  days.writeAll();
+  follow.write();
+  tx.set(bookingsRef(venue.id).doc(a.id), bookingDoc(a), { merge: true });
+  tx.set(bookingsRef(venue.id).doc(b.id), bookingDoc(b), { merge: true });
+  return { dates: [slotA.date, slotB.date], comps: follow.comps };
+}
+
+/** Staff swap: the other booking by id (same day, from the desk) or by its ref (any day). */
+export async function swapBookings(caller: Caller, venueId: string, aId: string, other: { withBookingId?: string; code?: string }) {
+  const now = Date.now();
+  let bId = other.withBookingId ?? '';
+  if (!bId && other.code) {
+    const snap = await adminDb.collection(VENUE_COLLECTIONS.bookingCodes).doc(other.code.toUpperCase()).get();
+    if (!snap.exists || snap.data()!.venueId !== venueId) throw notFound('No booking with that ref here.');
+    bId = snap.data()!.bookingId as string;
+  }
+  const out = await adminDb.runTransaction(async (tx) => {
+    const venue = await loadVenue(venueId, tx);
+    requireRole(venue, caller, 'staff');
+    const a = await loadActive(tx, venueId, aId);
+    const b = await loadActive(tx, venueId, bId);
+    if (a.startAt <= now || b.startAt <= now) throw badRequest('Only upcoming bookings can be swapped.');
+    return swapIn(tx, venue, a, b, now, actorName(caller, venue), caller.uid);
+  });
+  await touchVenue(venueId, out.dates);
+  for (const c of out.comps) await touchCompetition(c);
+}
+
+const swapsRef = (venueId: string) => venueRef(venueId).collection('swaps');
+
+/** Team A offers to trade with team B, found by B's booking ref (B shared it, e.g. on WhatsApp). */
+export async function offerSwap(token: string, caller: Caller | null, code: string) {
+  const { venueId, bookingId } = parseToken(token);
+  await getBookingForCustomer(token, caller);
+  await rateLimit(`swap:${bookingId}`, 8, HOUR);
+  const target = await adminDb.collection(VENUE_COLLECTIONS.bookingCodes).doc(code.trim().toUpperCase()).get();
+  if (!target.exists || target.data()!.venueId !== venueId) throw notFound('No booking with that ref at this venue.');
+  const toId = target.data()!.bookingId as string;
+  if (toId === bookingId) throw badRequest('That is this booking’s own ref.');
+  const now = Date.now();
+  const venue = await loadVenue(venueId);
+  const [aSnap, bSnap] = await adminDb.getAll(bookingsRef(venueId).doc(bookingId), bookingsRef(venueId).doc(toId));
+  const a = { ...(aSnap.data() as Booking), id: bookingId };
+  const b = { ...(bSnap.data() as Booking), id: toId };
+  for (const x of [a, b]) {
+    if (!ACTIVE_STATUSES.includes(x.status) || x.kind !== 'booking') throw badRequest('Both bookings must still be active.');
+    if (x.fixture) throw forbidden('A league match is played in one of these slots. Ask the organiser.');
+  }
+  customerMayChange(venue, a, now);
+  customerMayChange(venue, b, now);
+  const open = await swapsRef(venueId).where('fromId', '==', bookingId).where('status', '==', 'open').get();
+  if (open.docs.some((d) => d.data().toId === toId)) throw conflict('You already offered this swap.');
+  const offer: SwapOffer = {
+    id: swapsRef(venueId).doc().id, fromId: bookingId, toId, fromName: a.customerName, toName: b.customerName,
+    status: 'open', expiresAt: Math.min(a.startAt, b.startAt) - venue.cancelCutoffHours * HOUR, createdAt: now,
+  };
+  await swapsRef(venueId).doc(offer.id).set(offer);
+  await touchVenue(venueId, [a.date, b.date]);
+  return { offerId: offer.id, with: slotView(venue, b) };
+}
+
+/** Accept or decline an offer made to this booking, or withdraw one it made. */
+export async function replySwap(token: string, caller: Caller | null, offerId: string, accept: boolean) {
+  const { venueId, bookingId } = parseToken(token);
+  await getBookingForCustomer(token, caller);
+  const now = Date.now();
+  const out = await adminDb.runTransaction(async (tx) => {
+    const venue = await loadVenue(venueId, tx);
+    const ref = swapsRef(venueId).doc(offerId);
+    const snap = await tx.get(ref);
+    if (!snap.exists) throw notFound('Offer not found.');
+    const offer = snap.data() as SwapOffer;
+    if (offer.fromId !== bookingId && offer.toId !== bookingId) throw forbidden();
+    if (offer.status !== 'open') throw badRequest('This offer is closed.');
+    if (offer.expiresAt <= now) { tx.update(ref, { status: 'expired' }); return { dates: [] as string[], comps: [] as string[], status: 'expired' }; }
+    if (offer.fromId === bookingId || !accept) {
+      tx.update(ref, { status: offer.fromId === bookingId ? 'withdrawn' : 'declined' });
+      return { dates: [] as string[], comps: [] as string[], status: offer.fromId === bookingId ? 'withdrawn' : 'declined' };
+    }
+    const a = await loadActive(tx, venueId, offer.fromId);
+    const b = await loadActive(tx, venueId, offer.toId);
+    if (a.fixture || b.fixture) throw forbidden('A league match is now played in one of these slots.');
+    customerMayChange(venue, a, now);
+    customerMayChange(venue, b, now);
+    const res = await swapIn(tx, venue, a, b, now, `${b.customerName} (accepted ${a.customerName}’s offer)`, caller?.uid ?? null);
+    tx.update(ref, { status: 'accepted' });
+    return { ...res, status: 'accepted' };
+  });
+  if (out.dates.length) await touchVenue(venueId, out.dates);
+  for (const c of out.comps) await touchCompetition(c);
+  return { status: out.status };
+}
+
+function slotView(venue: Venue, b: Booking) {
+  return {
+    id: b.id, name: b.customerName, date: b.date, startMin: b.startMin, endMin: b.endMin, price: b.price,
+    court: venue.courts.find((c) => c.id === b.courtId)?.name ?? 'Court',
+  };
+}
+
+async function swapOffersFor(venue: Venue, bookingId: string) {
+  const now = Date.now();
+  const [inc, out] = await Promise.all([
+    swapsRef(venue.id).where('toId', '==', bookingId).where('status', '==', 'open').limit(10).get(),
+    swapsRef(venue.id).where('fromId', '==', bookingId).where('status', '==', 'open').limit(10).get(),
+  ]);
+  const offers = [...inc.docs, ...out.docs].map((d) => d.data() as SwapOffer).filter((o) => o.expiresAt > now);
+  const otherIds = [...new Set(offers.map((o) => (o.toId === bookingId ? o.fromId : o.toId)))];
+  const snaps = otherIds.length ? await adminDb.getAll(...otherIds.map((id) => bookingsRef(venue.id).doc(id))) : [];
+  const other = new Map(snaps.filter((x) => x.exists).map((x) => [x.id, { ...(x.data() as Booking), id: x.id }]));
+  const view = (o: SwapOffer, id: string) => {
+    const b = other.get(id);
+    return b && ACTIVE_STATUSES.includes(b.status) ? { offerId: o.id, ...slotView(venue, b) } : null;
+  };
+  return {
+    incoming: offers.filter((o) => o.toId === bookingId).map((o) => view(o, o.fromId)).filter(Boolean),
+    outgoing: offers.filter((o) => o.fromId === bookingId).map((o) => view(o, o.toId)).filter(Boolean),
+  };
 }
 
 /* ------------------------------------------------------------------ */
@@ -523,29 +782,200 @@ export async function createBlock(caller: Caller, venueId: string, input: z.outp
 /* Weekly series                                                       */
 /* ------------------------------------------------------------------ */
 
-export async function createSeries(caller: Caller, venueId: string, input: z.output<typeof seriesSchema>) {
-  const venue = await loadVenue(venueId);
-  requireRole(venue, caller, 'staff');
-  const { dates, skipped } = expandWeekly(venue, { ...input, until: input.until, weeks: input.weeks });
-  const sid = seriesRef(venueId).doc().id;
+async function bookSessions(caller: Caller, venueId: string, sid: string, s: Pick<Series, 'courtId' | 'startMin' | 'endMin' | 'customerName' | 'customerPhone' | 'note'>, dates: string[]) {
   const booked: string[] = [];
-  const conflicts: { date: string; reason: string }[] = [...skipped];
+  const conflicts: { date: string; reason: string }[] = [];
   for (const date of dates) {
     try {
       await createBooking(caller, venueId, {
         requestId: `${sid}-${date.replace(/-/g, '')}`,
-        courtId: input.courtId, date, startMin: input.startMin, endMin: input.endMin,
-        customerName: input.customerName, customerPhone: input.customerPhone ?? null, source: 'phone', note: 'Weekly booking',
-      }, { source: 'series', seriesId: sid, internal: true });
+        courtId: s.courtId, date, startMin: s.startMin, endMin: s.endMin,
+        customerName: s.customerName, customerPhone: s.customerPhone ?? null, source: 'phone', note: s.note || 'Regular booking',
+      }, { source: 'series', seriesId: sid, internal: true, quiet: true });
       booked.push(date);
     } catch (err) {
       conflicts.push({ date, reason: err instanceof HttpError ? err.message : 'Could not book' });
     }
   }
-  await seriesRef(venueId).doc(sid).set({
-    ...input, createdBy: caller.uid, createdAt: Date.now(), active: true, materialisedTo: dates[dates.length - 1] ?? input.from,
-  });
-  return { seriesId: sid, booked, conflicts };
+  return { booked, conflicts };
+}
+
+/** A regular booking (team night, company staff games): same court and time on chosen weekdays, up to 26 weeks. */
+export async function createSeries(caller: Caller, venueId: string, input: z.output<typeof seriesSchema>) {
+  const venue = await loadVenue(venueId);
+  requireRole(venue, caller, 'staff');
+  const { dates, skipped } = expandWeekly(venue, input);
+  const sid = seriesRef(venueId).doc().id;
+  const series: Omit<Series, 'id'> = {
+    courtId: input.courtId, weekdays: input.weekdays, startMin: input.startMin, endMin: input.endMin, from: input.from,
+    until: input.until, weeks: input.weeks, customerName: input.customerName, customerPhone: input.customerPhone ? normalizePhone(input.customerPhone) : null,
+    note: input.note, team: null, active: true, materialisedTo: dates[dates.length - 1] ?? input.from, createdBy: caller.uid, createdAt: Date.now(),
+  };
+  const res = await bookSessions(caller, venueId, sid, series, dates);
+  await seriesRef(venueId).doc(sid).set(series);
+  await touchVenue(venueId, res.booked);
+  return { seriesId: sid, booked: res.booked, conflicts: [...skipped, ...res.conflicts].sort((a, b) => a.date.localeCompare(b.date)) };
+}
+
+async function loadSeries(venueId: string, sid: string): Promise<Series> {
+  const snap = await seriesRef(venueId).doc(sid).get();
+  if (!snap.exists) throw notFound('Regular booking not found.');
+  const d = snap.data() as Series & { weekday?: number };
+  return { ...d, id: sid, weekdays: d.weekdays ?? (d.weekday != null ? [d.weekday] : []), team: d.team ?? null, note: d.note ?? '' };
+}
+
+async function sessionsOf(venueId: string, sid: string) {
+  const snap = await bookingsRef(venueId).where('seriesId', '==', sid).get();
+  return snap.docs.map((d) => ({ ...(d.data() as Booking), id: d.id })).sort((a, b) => a.startAt - b.startAt);
+}
+
+function seriesTotals(sessions: Booking[], now: number) {
+  const live = sessions.filter((b) => ACTIVE_STATUSES.includes(b.status) || b.status === 'completed');
+  const upcoming = live.filter((b) => ACTIVE_STATUSES.includes(b.status) && b.endAt > now);
+  return {
+    sessions: live.length,
+    upcoming: upcoming.length,
+    next: upcoming[0] ? { date: upcoming[0].date, startMin: upcoming[0].startMin } : null,
+    last: live[live.length - 1]?.date ?? null,
+    total: live.reduce((a, b) => a + b.price, 0),
+    paid: live.reduce((a, b) => a + b.paid, 0),
+    owed: live.reduce((a, b) => a + Math.max(0, b.price - b.paid), 0),
+    hosting: live.filter((b) => b.fixture).length,
+  };
+}
+
+export async function listSeries(caller: Caller, venueId: string) {
+  const venue = await loadVenue(venueId);
+  requireRole(venue, caller, 'staff');
+  const snap = await seriesRef(venueId).where('active', '==', true).limit(60).get();
+  const now = Date.now();
+  const rows = await Promise.all(snap.docs.map(async (d) => {
+    const s = await loadSeries(venueId, d.id);
+    return { ...s, totals: seriesTotals(await sessionsOf(venueId, d.id), now) };
+  }));
+  return { series: rows.sort((a, b) => (a.totals.next?.date ?? '9').localeCompare(b.totals.next?.date ?? '9')) };
+}
+
+/** Leagues at this venue whose teams a regular booking can belong to. */
+async function leaguesAt(venueId: string) {
+  const snap = await adminDb.collection('competitions').where('venueId', '==', venueId).limit(20).get();
+  const comps = snap.docs.map((d) => ({ ...(d.data() as Competition), id: d.id })).filter((c) => c.status !== 'completed');
+  return Promise.all(comps.map(async (c) => {
+    const p = await participantsRef(c.id).get();
+    return { id: c.id, name: c.name, teams: p.docs.map((x) => ({ id: x.id, name: x.data().name as string })).sort((a, b) => a.name.localeCompare(b.name)) };
+  }));
+}
+
+export async function getSeries(caller: Caller, venueId: string, sid: string) {
+  const venue = await loadVenue(venueId);
+  requireRole(venue, caller, 'staff');
+  const [series, sessions, leagues] = await Promise.all([loadSeries(venueId, sid), sessionsOf(venueId, sid), leaguesAt(venueId)]);
+  return { series, totals: seriesTotals(sessions, Date.now()), sessions: sessions.map(publicBooking), leagues };
+}
+
+export async function seriesAction(caller: Caller, venueId: string, sid: string, input: z.output<typeof seriesActionSchema>) {
+  const venue = await loadVenue(venueId);
+  requireRole(venue, caller, 'staff');
+  const series = await loadSeries(venueId, sid);
+  const now = Date.now();
+  const sessions = await sessionsOf(venueId, sid);
+  const upcoming = sessions.filter((b) => ACTIVE_STATUSES.includes(b.status) && b.startAt > now);
+  const ref = seriesRef(venueId).doc(sid);
+
+  switch (input.action) {
+    case 'move': {
+      const days = input.weekdays ?? series.weekdays;
+      if (days.length !== series.weekdays.length) throw badRequest(`Pick ${series.weekdays.length} day${series.weekdays.length > 1 ? 's' : ''}, one for each current day.`);
+      const map = new Map(series.weekdays.map((d, i) => [d, days[i]]));
+      const moved: string[] = [];
+      const conflicts: { date: string; reason: string }[] = [];
+      for (const b of upcoming.filter((x) => x.date >= input.fromDate)) {
+        const date = sameWeekOn(b.date, map.get(weekday(b.date)) ?? weekday(b.date));
+        try {
+          await relocate(venueId, b.id, { courtId: input.courtId, date, startMin: input.startMin, endMin: input.endMin }, { caller, staff: true });
+          moved.push(date);
+        } catch (err) {
+          conflicts.push({ date: b.date, reason: err instanceof HttpError ? err.message : 'Could not move' });
+        }
+      }
+      await ref.update({ courtId: input.courtId, startMin: input.startMin, endMin: input.endMin, weekdays: days, updatedAt: now });
+      return { moved, conflicts };
+    }
+    case 'end': {
+      const cancelled: string[] = [];
+      for (const b of upcoming.filter((x) => x.date >= input.fromDate)) {
+        await cancelBooking(caller, venueId, b.id, input.reason || 'Regular booking ended');
+        cancelled.push(b.date);
+      }
+      const left = upcoming.some((b) => b.date < input.fromDate);
+      await ref.update({ active: left, until: addDays(input.fromDate, -1), updatedAt: now });
+      return { cancelled };
+    }
+    case 'extend': {
+      const from = addDays(series.materialisedTo > todayIn(venue.timezone) ? series.materialisedTo : todayIn(venue.timezone), 1);
+      const { dates, skipped } = expandWeekly(venue, { ...series, from, until: null, weeks: input.weeks });
+      const res = await bookSessions(caller, venueId, sid, series, dates);
+      await ref.update({ weeks: series.weeks + input.weeks, until: null, active: true, materialisedTo: dates[dates.length - 1] ?? series.materialisedTo, updatedAt: now });
+      await touchVenue(venueId, res.booked);
+      return { booked: res.booked, conflicts: [...skipped, ...res.conflicts] };
+    }
+    case 'pay': {
+      const owing = sessions.filter((b) => (ACTIVE_STATUSES.includes(b.status) || b.status === 'completed') && b.price > b.paid);
+      const owed = owing.reduce((a, b) => a + b.price - b.paid, 0);
+      if (input.amount > owed) throw badRequest(`That is more than the ${owed ? `K${owed}` : 'nothing'} still owed on this booking.`);
+      let left = input.amount;
+      const covered: string[] = [];
+      for (const b of owing) {
+        if (left <= 0) break;
+        const part = Math.min(left, b.price - b.paid);
+        await recordPayment(caller, venueId, b.id, { amount: part, method: input.method, ref: input.ref ? `Block ${input.ref}`.slice(0, 40) : 'Block payment' });
+        left -= part;
+        covered.push(b.date);
+      }
+      return { covered };
+    }
+    case 'team': {
+      requireRole(venue, caller, 'manager');
+      if (!input.competitionId || !input.participantId) {
+        await ref.update({ team: null, updatedAt: now });
+        return {};
+      }
+      const league = (await leaguesAt(venueId)).find((l) => l.id === input.competitionId);
+      const team = league?.teams.find((t) => t.id === input.participantId);
+      if (!league || !team) throw badRequest('Link the league to this venue first, then pick its team.');
+      await ref.update({ team: { competitionId: league.id, participantId: team.id, competitionName: league.name, teamName: team.name }, updatedAt: now });
+      return {};
+    }
+    case 'rename': {
+      const phone = input.customerPhone ? normalizePhone(input.customerPhone) : null;
+      await ref.update({ customerName: input.customerName, customerPhone: phone, updatedAt: now });
+      const batch = adminDb.batch();
+      upcoming.forEach((b) => batch.update(bookingsRef(venueId).doc(b.id), { customerName: input.customerName, customerPhone: phone, updatedAt: now }));
+      await batch.commit();
+      await touchVenue(venueId, upcoming.map((b) => b.date));
+      return {};
+    }
+    default:
+      throw badRequest('Unknown action.');
+  }
+}
+
+/** Upcoming free sessions of the league's teams at this venue, for the scheduler. */
+async function teamSlotsFor(venue: Venue, competitionId: string, from: string, to: string): Promise<{ slots: TeamSlot[]; names: Map<string, string> }> {
+  const snap = await seriesRef(venue.id).where('team.competitionId', '==', competitionId).where('active', '==', true).get();
+  const now = Date.now();
+  const slots: TeamSlot[] = [];
+  const names = new Map<string, string>();
+  for (const d of snap.docs) {
+    const s = d.data() as Series;
+    if (!s.team) continue;
+    names.set(s.team.participantId, s.team.teamName);
+    for (const b of await sessionsOf(venue.id, d.id)) {
+      if (!ACTIVE_STATUSES.includes(b.status) || b.fixture || b.startAt <= now || b.date < from || b.date > to) continue;
+      slots.push({ bookingId: b.id, teamId: s.team.participantId, courtId: b.courtId, date: b.date, startMin: b.startMin, endMin: b.endMin, startAt: b.startAt });
+    }
+  }
+  return { slots, names };
 }
 
 /* ------------------------------------------------------------------ */
@@ -643,6 +1073,11 @@ export async function getBookingForCustomer(token: string, caller: Caller | null
     },
     booking: b,
     canCancel: ACTIVE_STATUSES.includes(b.status) && (b.status !== 'confirmed' || b.startAt - venue.cancelCutoffHours * HOUR > Date.now()),
+    /** Reschedule or swap online: same rules as cancelling, and not while a league match is in the slot. */
+    canChange: ACTIVE_STATUSES.includes(b.status) && b.kind === 'booking' && !b.fixture && b.startAt > Date.now()
+      && (b.status !== 'confirmed' || b.startAt - venue.cancelCutoffHours * HOUR > Date.now()),
+    swaps: ACTIVE_STATUSES.includes(b.status) ? await swapOffersFor(venue, bookingId) : { incoming: [], outgoing: [] },
+    venueSlot: { slotMinutes: venue.slotMinutes, advanceDays: venue.advanceDays },
   };
 }
 
@@ -923,7 +1358,13 @@ export async function autoSchedule(caller: Caller, competitionId: string, opts: 
   const dates = scheduleDates({ from: opts.from < todayIn(venue.timezone) ? todayIn(venue.timezone) : opts.from, weekdays: opts.weekdays, maxWeeks: 12 });
   const daySnaps = dates.length ? await adminDb.getAll(...dates.map((d) => dayRef(venue.id, d))) : [];
   const days: Record<string, DayDoc | null> = Object.fromEntries(dates.map((d, i) => [d, daySnaps[i]?.exists ? (daySnaps[i].data() as DayDoc) : null]));
-  const plan = placeFixtures(venue, fixtures, days, { ...opts, from: dates[0] ?? opts.from, maxWeeks: 12 }, Date.now());
+  const team = opts.useTeamSlots && dates.length
+    ? await teamSlotsFor(venue, competitionId, dates[0], dates[dates.length - 1])
+    : { slots: [] as TeamSlot[], names: new Map<string, string>() };
+  if (!opts.courtIds.length && !team.slots.length) {
+    throw badRequest(opts.useTeamSlots ? 'No team has a regular booking linked to this league yet. Link them on the venue desk, or pick courts.' : 'Pick at least one court.');
+  }
+  const plan = placeFixtures(venue, fixtures, days, { ...opts, from: dates[0] ?? opts.from, maxWeeks: 12 }, Date.now(), team.slots);
   const planHash = sha256(JSON.stringify(plan.placed)).slice(0, 32);
   // "Airtel Strikers v Stanbic FC" when both teams are known, else the round label.
   const pSnap = await participantsRef(competitionId).get();
@@ -932,7 +1373,13 @@ export async function autoSchedule(caller: Caller, competitionId: string, opts: 
     ? `${names.get(m.homeId)} v ${names.get(m.awayId)}` : m.label]));
 
   if (!opts.apply) {
-    return { planHash, placed: plan.placed.map((p) => ({ ...p, label: labels.get(p.matchId) ?? '' })), unplaced: plan.unplaced.map((id) => labels.get(id) ?? id), total: fixtures.length };
+    return {
+      planHash,
+      placed: plan.placed.map((p) => ({ ...p, label: labels.get(p.matchId) ?? '', host: p.hostTeamId ? (team.names.get(p.hostTeamId) ?? names.get(p.hostTeamId) ?? 'A team') : null, slots: p.bookingIds?.length ?? 0 })),
+      unplaced: plan.unplaced.map((id) => labels.get(id) ?? id),
+      total: fixtures.length,
+      teamSlots: team.slots.length,
+    };
   }
   if (opts.planHash !== planHash) throw conflict('Availability changed since the preview. Preview again.');
 
@@ -943,7 +1390,18 @@ export async function autoSchedule(caller: Caller, competitionId: string, opts: 
     await adminDb.runTransaction(async (tx) => {
       const day = await readDay(tx, venue.id, date);
       const now = Date.now();
+      const hosted = list.filter((p) => p.bookingIds?.length);
+      const hostSnaps = await Promise.all(hosted.flatMap((p) => p.bookingIds!.map((id) => tx.get(bookingsRef(venue.id).doc(id)))));
+      for (const h of hostSnaps) {
+        const b = h.data() as Booking | undefined;
+        if (!b || !ACTIVE_STATUSES.includes(b.status) || b.fixture) throw conflict('A team’s booking changed meanwhile. Preview again.');
+      }
       for (const p of list) {
+        if (p.bookingIds?.length) {
+          const label = labels.get(p.matchId) ?? '';
+          for (const id of p.bookingIds) tx.set(bookingsRef(venue.id).doc(id), { fixture: { competitionId, matchId: p.matchId, label: `${c.name}: ${label}` }, updatedAt: now }, { merge: true });
+          continue;
+        }
         if (findConflict(day.busy[p.courtId], { s: p.startMin, e: p.endMin }, now)) throw conflict('A court was booked meanwhile. Preview again.');
         day.busy[p.courtId] = upsert(day.busy[p.courtId], {
           s: p.startMin, e: p.endMin, k: 'fixture', ref: `${competitionId}/${p.matchId}`, label: `${c.name}: ${labels.get(p.matchId) ?? ''}`,
@@ -954,6 +1412,7 @@ export async function autoSchedule(caller: Caller, competitionId: string, opts: 
         tx.update(matchesRef(competitionId).doc(p.matchId), {
           scheduledAt: p.startAt, endAt: p.endAt, venueId: venue.id, courtId: p.courtId, slotDate: p.date,
           venue: `${venue.name} · ${courtName.get(p.courtId) ?? 'Court'}`,
+          hostBookingIds: p.bookingIds?.length ? p.bookingIds : null,
         });
       }
     });
@@ -965,10 +1424,18 @@ export async function autoSchedule(caller: Caller, competitionId: string, opts: 
 }
 
 /** Removes a match's interval from its venue day (manual reschedule or unlink). */
-export async function releaseFixture(competitionId: string, m: Pick<Match, 'id' | 'venueId' | 'courtId' | 'slotDate'>) {
+export async function releaseFixture(competitionId: string, m: Pick<Match, 'id' | 'venueId' | 'courtId' | 'slotDate' | 'hostBookingIds'>) {
   if (!m.venueId || !m.slotDate || !m.courtId) return;
   const venueId = m.venueId;
   const date = m.slotDate;
+  if (m.hostBookingIds?.length) {
+    // Played in teams' own bookings: they keep the slot, it just stops hosting the match.
+    const batch = adminDb.batch();
+    for (const id of m.hostBookingIds) batch.set(bookingsRef(venueId).doc(id), { fixture: null, updatedAt: Date.now() }, { merge: true });
+    await batch.commit();
+    await touchVenue(venueId, [date]);
+    return;
+  }
   await adminDb.runTransaction(async (tx) => {
     const day = await readDay(tx, venueId, date);
     day.busy[m.courtId!] = removeRef(day.busy[m.courtId!], `${competitionId}/${m.id}`);

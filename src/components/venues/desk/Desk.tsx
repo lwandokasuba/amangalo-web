@@ -3,7 +3,7 @@
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Ban, CalendarRange, Check, ExternalLink, Repeat, Settings2, X } from 'lucide-react';
+import { Ban, CalendarRange, Check, ExternalLink, Repeat, Settings2, Trophy, X } from 'lucide-react';
 import { Button, ButtonLink } from '@/components/ui/button';
 import { EmptyState, Notice, Skeleton } from '@/components/ui/notice';
 import { api, ApiError } from '@/lib/client/api';
@@ -23,12 +23,14 @@ const WalkInSheet = dynamic(() => import('./WalkInSheet'), { ssr: false });
 const BookingSheet = dynamic(() => import('./BookingSheet'), { ssr: false });
 const BlockSheet = dynamic(() => import('./BlockSheet'), { ssr: false });
 const SeriesSheet = dynamic(() => import('./SeriesSheet'), { ssr: false });
+const RegularsSheet = dynamic(() => import('./RegularsSheet'), { ssr: false });
 
 type Open =
   | { kind: 'walkin'; courtId: string; start: number }
   | { kind: 'booking'; id: string }
   | { kind: 'block' }
   | { kind: 'series' }
+  | { kind: 'regulars'; seriesId: string | null }
   | null;
 
 export function Desk({ venue, today, dates, welcome }: { venue: DeskVenue; today: string; dates: string[]; welcome: boolean }) {
@@ -94,7 +96,7 @@ export function Desk({ venue, today, dates, welcome }: { venue: DeskVenue; today
         </div>
         <div className="flex flex-wrap gap-2">
           <Button size="sm" variant="secondary" onClick={() => setOpen({ kind: 'block' })}><Ban size={16} strokeWidth={1.5} aria-hidden /> Block time</Button>
-          <Button size="sm" variant="secondary" onClick={() => setOpen({ kind: 'series' })}><Repeat size={16} strokeWidth={1.5} aria-hidden /> Weekly</Button>
+          <Button size="sm" variant="secondary" onClick={() => setOpen({ kind: 'regulars', seriesId: null })}><Repeat size={16} strokeWidth={1.5} aria-hidden /> Regulars</Button>
           {data && data.role !== 'staff' ? <ButtonLink href={`/venues/${venue.slug}/manage`} size="sm" variant="secondary"><Settings2 size={16} strokeWidth={1.5} aria-hidden /> Manage</ButtonLink> : null}
           <ButtonLink href={`/venues/${venue.slug}`} size="sm" variant="ghost"><ExternalLink size={16} strokeWidth={1.5} aria-hidden /> Public page</ButtonLink>
         </div>
@@ -118,7 +120,7 @@ export function Desk({ venue, today, dates, welcome }: { venue: DeskVenue; today
         </section>
       ) : null}
 
-      <DateStrip dates={dates} value={date} onChange={setDate} today={today} />
+      <DateStrip dates={dates.includes(date) ? dates : [...dates, date].sort()} value={date} onChange={setDate} today={today} />
 
       <div className="grid grid-cols-3 divide-x divide-border rounded-md border border-border text-center">
         <Stat label="Booked" value={`${bookedSlots}/${totalSlots}`} />
@@ -168,7 +170,14 @@ export function Desk({ venue, today, dates, welcome }: { venue: DeskVenue; today
       {open?.kind === 'walkin' && data ? (
         <WalkInSheet venue={venue} date={date} courtId={open.courtId} start={open.start} intervals={liveIntervals(data.day.busy[open.courtId], now)} onClose={() => setOpen(null)} onDone={done} />
       ) : null}
-      {open?.kind === 'booking' && selected ? <BookingSheet venue={venue} booking={selected} role={data!.role} onClose={() => setOpen(null)} onDone={done} /> : null}
+      {open?.kind === 'booking' && selected ? (
+        <BookingSheet venue={venue} booking={selected} role={data!.role} dayBookings={data?.bookings ?? []} onClose={() => setOpen(null)} onDone={done}
+          onOpenSeries={(seriesId) => setOpen({ kind: 'regulars', seriesId })} />
+      ) : null}
+      {open?.kind === 'regulars' ? (
+        <RegularsSheet venue={venue} seriesId={open.seriesId} onClose={() => setOpen(null)} onChanged={() => void load()} onNew={() => setOpen({ kind: 'series' })}
+          onOpenSession={(d, id) => { setDate(d); setOpen({ kind: 'booking', id }); }} />
+      ) : null}
       {open?.kind === 'block' ? <BlockSheet venue={venue} date={date} onClose={() => setOpen(null)} onDone={done} /> : null}
       {open?.kind === 'series' ? <SeriesSheet venue={venue} date={date} onClose={() => setOpen(null)} onDone={done} /> : null}
     </div>
@@ -286,9 +295,11 @@ function Timeline({ venue, date, courtId, intervals, bookings, now, onFree, onBo
             <span className="text-xs text-fg-3 tnum">{fmtRange(hit.s, hit.e)}</span>
             {b && b.kind === 'booking' ? <span aria-label={b.paid >= b.price ? 'Paid' : b.paid > 0 ? 'Part paid' : 'Not paid'} className={cn('ml-auto h-2 w-2 rounded-full', paidDot)} /> : null}
           </span>
-          <span className="w-full truncate font-medium">
-            {hit.k === 'fixture' ? hit.label : b ? b.customerName : hit.label ?? 'Booked'}
+          <span className="flex w-full items-center gap-1.5 truncate font-medium">
+            {b?.seriesId ? <Repeat size={12} strokeWidth={2} aria-label="Regular booking" className="shrink-0 text-fg-3" /> : null}
+            <span className="truncate">{hit.k === 'fixture' ? hit.label : b ? b.customerName : hit.label ?? 'Booked'}</span>
           </span>
+          {b?.fixture ? <span className="flex w-full items-center gap-1 truncate text-xs text-accent-text"><Trophy size={12} aria-hidden className="shrink-0" /> {b.fixture.label}</span> : null}
           {b && b.kind === 'booking' ? (
             <span className="text-xs text-fg-3">
               {b.status === 'pending' ? `Request · held ${Math.max(0, Math.round(((b.holdExpiresAt ?? now) - now) / 60000))}m` : b.status === 'awaiting_payment' ? 'Awaiting deposit' : owed > 0 ? `${formatKwacha(owed)} to collect` : 'Paid'}

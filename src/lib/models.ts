@@ -175,6 +175,8 @@ export interface Match {
   courtId?: string | null;
   slotDate?: string | null;
   endAt?: number | null;
+  /** Team bookings the match is played in, instead of a separate fixture slot. */
+  hostBookingIds?: string[] | null;
   history: HistoryEntry[];
 }
 

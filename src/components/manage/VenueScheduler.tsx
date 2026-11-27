@@ -12,7 +12,7 @@ import { cn } from '@/lib/cn';
 import { fmtDate, fmtRange, WEEKDAYS } from '@/lib/venues/time';
 
 interface MyVenue { id: string; slug: string; name: string; role: 'owner' | 'manager' | 'staff'; courts: { id: string; name: string; active: boolean }[] }
-interface Plan { planHash: string; placed: { matchId: string; label: string; courtId: string; date: string; startMin: number; endMin: number }[]; unplaced: string[]; total: number }
+interface Plan { planHash: string; placed: { matchId: string; label: string; courtId: string; date: string; startMin: number; endMin: number; host: string | null; slots: number }[]; unplaced: string[]; total: number; teamSlots: number }
 
 const toMin = (s: string) => { const [h, m] = s.split(':').map(Number); return h * 60 + (m || 0); };
 
@@ -28,6 +28,7 @@ export function VenueScheduler({ competitionId, venueId, venueName, started }: {
   const [courts, setCourts] = useState<string[]>([]);
   const [matchMinutes, setMatchMinutes] = useState(60);
   const [rest, setRest] = useState(60);
+  const [teamSlots, setTeamSlots] = useState(false);
   const [plan, setPlan] = useState<Plan | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ tone: 'error' | 'success'; text: string } | null>(null);
@@ -42,7 +43,7 @@ export function VenueScheduler({ competitionId, venueId, venueName, started }: {
   }, [venueId]);
 
   const venue = venues?.find((v) => v.id === vid);
-  const body = () => ({ venueId: vid, from, weekdays: days, windowFrom: toMin(windowFrom), windowTo: toMin(windowTo), courtIds: courts, matchMinutes, restMinutes: rest });
+  const body = () => ({ venueId: vid, from, weekdays: days, windowFrom: toMin(windowFrom), windowTo: toMin(windowTo), courtIds: courts, matchMinutes, restMinutes: rest, useTeamSlots: teamSlots });
 
   const preview = async () => {
     setBusy('preview');
@@ -108,8 +109,15 @@ export function VenueScheduler({ competitionId, venueId, venueName, started }: {
           ))}
         </div>
       </fieldset>
+      <label className="flex items-start gap-3 rounded-md border border-border p-3 text-sm">
+        <input type="checkbox" className="mt-0.5 accent-[var(--accent)]" checked={teamSlots} onChange={(e) => { setTeamSlots(e.target.checked); setPlan(null); }} />
+        <span>
+          <span className="font-medium">Play in teams’ regular slots first</span>
+          <span className="block text-fg-3">Teams that already book weekly (linked to this league on the venue desk) host their matches in their own slot, or the other team’s. Two back-to-back slots can be joined for a longer match. Leftover matches go into the free court time below{teamSlots ? '; untick every court to use team slots only' : ''}.</span>
+        </span>
+      </label>
       <fieldset>
-        <legend className="mb-1.5 text-sm font-medium">Courts</legend>
+        <legend className="mb-1.5 text-sm font-medium">{teamSlots ? 'Free courts for leftover matches' : 'Courts'}</legend>
         <div className="flex flex-wrap gap-1.5">
           {venue?.courts.filter((c) => c.active).map((c) => (
             <label key={c.id} className="inline-flex h-10 items-center gap-2 rounded border border-border-strong px-3 text-sm">
@@ -120,18 +128,22 @@ export function VenueScheduler({ competitionId, venueId, venueName, started }: {
         </div>
       </fieldset>
       {msg ? <Notice tone={msg.tone}>{msg.text}</Notice> : null}
-      <Button variant="secondary" onClick={preview} loading={busy === 'preview'} disabled={!courts.length || !days.length}>Preview schedule</Button>
+      <Button variant="secondary" onClick={preview} loading={busy === 'preview'} disabled={(!courts.length && !teamSlots) || !days.length}>Preview schedule</Button>
       {plan ? (
         <section className="space-y-3">
           <Notice tone={plan.unplaced.length ? 'error' : 'accent'} title={`${plan.placed.length} of ${plan.total} fixtures fit`}>
             {plan.placed.length ? `${fmtDate(plan.placed[0].date)} – ${fmtDate(plan.placed[plan.placed.length - 1].date)}.` : ''}
             {plan.unplaced.length ? ` ${plan.unplaced.length} didn’t fit: add a day, a court or widen the hours.` : ''}
+            {teamSlots ? ` ${plan.placed.filter((p) => p.host).length} in teams’ own slots (${plan.teamSlots} available).` : ''}
           </Notice>
           <ul className="max-h-80 overflow-y-auto rounded-md border border-border text-sm">
             {plan.placed.map((p) => (
               <li key={p.matchId} className="flex flex-col border-b border-border px-3 py-2 last:border-0 sm:flex-row sm:items-center sm:justify-between sm:gap-2 sm:py-1.5">
                 <span className="truncate font-medium">{p.label}</span>
-                <span className="shrink-0 text-xs text-fg-3 tnum sm:text-sm">{fmtDate(p.date)} · {fmtRange(p.startMin, p.endMin)} · {courtName(p.courtId)}</span>
+                <span className="shrink-0 text-xs text-fg-3 tnum sm:text-sm">
+                  {fmtDate(p.date)} · {fmtRange(p.startMin, p.endMin)} · {courtName(p.courtId)}
+                  {p.host ? <span className="ml-1 text-accent-text">· {p.slots > 1 ? `${p.host}’s + next slot` : `${p.host}’s slot`}</span> : null}
+                </span>
               </li>
             ))}
           </ul>

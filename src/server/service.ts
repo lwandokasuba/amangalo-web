@@ -667,7 +667,7 @@ export async function scheduleMatch(caller: Caller, id: string, mid: string, inp
   await ref.update({
     scheduledAt: input.scheduledAt,
     venue: input.venue || null,
-    ...(m.slotDate && moved ? { venueId: null, courtId: null, slotDate: null, endAt: null } : {}),
+    ...(m.slotDate && moved ? { venueId: null, courtId: null, slotDate: null, endAt: null, hostBookingIds: null } : {}),
   });
   await touch(id);
 }
