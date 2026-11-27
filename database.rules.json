@@ -1,0 +1,39 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "live": {
+      "$competitionId": {
+        ".read": true,
+        "version": { ".write": false },
+        "ticker": { ".write": false },
+        "matches": {
+          "$matchId": {
+            ".write": "auth != null && root.child('competitionAdmins').child($competitionId).child(auth.uid).val() === true && data.exists()",
+            ".validate": "newData.hasChildren(['homeScore', 'awayScore', 'updatedAt', 'updatedBy']) && newData.child('updatedBy').val() === auth.uid",
+            "homeScore": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 999" },
+            "awayScore": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 999" },
+            "updatedAt": { ".validate": "newData.isNumber() && newData.val() <= now + 60000" },
+            "updatedBy": { ".validate": "newData.isString()" },
+            "$other": { ".validate": false }
+          }
+        }
+      }
+    },
+    "presence": {
+      "$competitionId": {
+        ".read": true,
+        "$uid": {
+          ".write": "auth != null && auth.uid === $uid",
+          ".validate": "!newData.exists() || newData.isNumber()"
+        }
+      }
+    },
+    "competitionAdmins": {
+      "$competitionId": {
+        ".read": false,
+        ".write": false
+      }
+    }
+  }
+}

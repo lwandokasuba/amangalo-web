@@ -1,0 +1,52 @@
+'use client';
+
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import { hasPreviousSession, session, startSession } from './session';
+
+const serverState = { status: 'unknown' as const, user: null };
+
+/**
+ * Current Firebase user. Auth only loads eagerly on devices that signed in
+ * before; everyone else loads it on their first action (create, join, follow).
+ */
+export function useSession() {
+  const state = useSyncExternalStore(session.subscribe, session.get, () => serverState);
+  useEffect(() => {
+    if (state.status !== 'unknown' || !hasPreviousSession()) return;
+    const idle = (window as Window & { requestIdleCallback?: (cb: () => void) => number }).requestIdleCallback;
+    const start = () => void startSession();
+    if (idle) idle(start);
+    else setTimeout(start, 300);
+  }, [state.status]);
+  return state;
+}
+
+/** Forces auth to load (for pages that need to know who you are). */
+export function useRequiredSession() {
+  const state = useSession();
+  useEffect(() => {
+    void startSession();
+  }, []);
+  return state;
+}
+
+export function useMounted() {
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  return mounted;
+}
+
+export function useOnline() {
+  const [online, setOnline] = useState(true);
+  useEffect(() => {
+    const update = () => setOnline(navigator.onLine);
+    update();
+    window.addEventListener('online', update);
+    window.addEventListener('offline', update);
+    return () => {
+      window.removeEventListener('online', update);
+      window.removeEventListener('offline', update);
+    };
+  }, []);
+  return online;
+}

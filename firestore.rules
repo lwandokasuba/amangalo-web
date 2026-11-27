@@ -1,0 +1,41 @@
+rules_version = '2';
+
+// All writes go through the Next.js API (Admin SDK bypasses these rules).
+// Clients may only read public data; secrets and private data are never readable.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() { return request.auth != null; }
+
+    match /competitions/{competitionId} {
+      allow read: if true; // unlisted competitions are reachable by link, like the web page
+      allow write: if false;
+
+      match /participants/{participantId} {
+        // claimTokenHash lives here, so participants are server-only.
+        allow read, write: if false;
+      }
+      match /matches/{matchId} {
+        allow read: if true;
+        allow write: if false;
+      }
+      match /scores/{scoreId} {
+        allow read: if true;
+        allow write: if false;
+      }
+    }
+
+    match /users/{userId} {
+      allow read: if isSignedIn() && request.auth.uid == userId;
+      allow write: if false;
+      match /follows/{competitionId} {
+        allow read: if isSignedIn() && request.auth.uid == userId;
+        allow write: if false;
+      }
+    }
+
+    // slugs, joinCodes, adminInvites, rateLimits, events: server only.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
