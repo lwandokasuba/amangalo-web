@@ -31,7 +31,7 @@ const EMPTY: Draft = {
   step: 1, templateId: null, format: null, name: '', description: '', visibility: 'public', openJoin: false, names: '', settings: {},
 };
 
-export function CreateFlow({ initialFormat, initialTemplate }: { initialFormat?: Format; initialTemplate?: string }) {
+export function CreateFlow({ initialFormat, initialTemplate, venueId }: { initialFormat?: Format; initialTemplate?: string; venueId?: string }) {
   const router = useRouter();
   const [draft, setDraft] = useState<Draft>(EMPTY);
   const [busy, setBusy] = useState(false);
@@ -97,6 +97,7 @@ export function CreateFlow({ initialFormat, initialTemplate }: { initialFormat?:
       if (!draft.openJoin && names.length >= min) {
         await api(`/api/competitions/${res.id}/start`, { body: {} });
       }
+      if (venueId) await api(`/api/competitions/${res.id}/venue`, { body: { venueId } }).catch(() => undefined);
       track('competition_created', { format, ms: Date.now() - started.current, players: names.length, template: draft.templateId ?? 'none' });
       store.remove(KEYS.draft);
       router.push(`/competitions/${res.slug}/manage?share=1`);

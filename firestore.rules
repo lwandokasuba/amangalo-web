@@ -33,7 +33,15 @@ service cloud.firestore {
       }
     }
 
-    // slugs, joinCodes, adminInvites, rateLimits, events: server only.
+    // Venue profile (courts, hours, prices) is public. Days, bookings, series and
+    // payments hold names and phone numbers, so they stay server-only.
+    match /venues/{venueId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    // slugs, joinCodes, adminInvites, rateLimits, events, venueSecrets,
+    // venueCodes, bookingCodes, paymentRefs: server only.
     match /{document=**} {
       allow read, write: if false;
     }

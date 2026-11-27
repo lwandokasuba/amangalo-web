@@ -48,6 +48,8 @@ export default async function ManagePage({ params, searchParams }: { params: { s
           adminIds: c.adminIds ?? [],
           settings: c.settings,
           joinCode: c.joinCode,
+          venueId: c.venueId ?? null,
+          venueName: c.venueName ?? null,
         }}
         participants={data.participants.sort((a, b) => a.seed - b.seed)}
         counts={{ disputed: disputed.length, reported: reported.length, live: live.length, total: matches.length, done: matches.filter((m) => m.status === 'confirmed').length }}

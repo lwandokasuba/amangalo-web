@@ -5,8 +5,9 @@ import { templateById } from '@/lib/templates';
 
 export const metadata: Metadata = { title: 'Create a competition' };
 
-export default function NewCompetitionPage({ searchParams }: { searchParams: { format?: string; template?: string } }) {
+export default function NewCompetitionPage({ searchParams }: { searchParams: { format?: string; template?: string; venue?: string } }) {
   const format = FORMATS.includes(searchParams.format as Format) ? (searchParams.format as Format) : undefined;
   const template = templateById(searchParams.template)?.id;
-  return <CreateFlow initialFormat={format} initialTemplate={template} />;
+  const venueId = searchParams.venue && /^[A-Za-z0-9]{10,40}$/.test(searchParams.venue) ? searchParams.venue : undefined;
+  return <CreateFlow initialFormat={format} initialTemplate={template} venueId={venueId} />;
 }

@@ -11,6 +11,7 @@ import { api, ApiError } from '@/lib/client/api';
 import { useRequiredSession } from '@/lib/client/hooks';
 import { TEMPLATES } from '@/lib/templates';
 import type { DashboardItem } from '@/server/service';
+import { MyBookings } from '@/components/venues/MyBookings';
 
 interface Data {
   items: DashboardItem[];
@@ -78,7 +79,7 @@ export function DashboardClient() {
     </EmptyState>
   );
 
-  if (!user || !data) return <div>{header}{error ? <Notice tone="error">{error}</Notice> : empty}</div>;
+  if (!user || !data) return <div className="space-y-8">{header}{user ? <MyBookings /> : null}{error ? <Notice tone="error">{error}</Notice> : empty}</div>;
 
   const needs = data.items.filter((c) => c.role !== 'player' && c.attentionCount > 0);
   const running = data.items.filter((c) => c.status === 'active' && !needs.includes(c));
@@ -108,6 +109,7 @@ export function DashboardClient() {
           </ul>
         </section>
       ) : null}
+      <MyBookings />
       <List title="Needs attention" items={needs} />
       <List title="Running" items={running} />
       <List title="Drafts" items={drafts} />

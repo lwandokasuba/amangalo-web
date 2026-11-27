@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
 import { ArrowDown, ArrowUp, Check, Copy, Link2, Play, Trash2, UserPlus } from 'lucide-react';
 import { ShareButton, type ShareInfo } from '@/components/competition/ShareSheet';
+import { VenueScheduler } from './VenueScheduler';
 import { Button } from '@/components/ui/button';
 import { Field, Input, Select, Textarea } from '@/components/ui/field';
 import { EmptyState, Notice } from '@/components/ui/notice';
@@ -17,7 +18,7 @@ import { cn } from '@/lib/cn';
 import { parseNames } from '@/lib/formats';
 import { FORMAT_LABEL, type Competition, type Participant } from '@/lib/models';
 
-type Comp = Pick<Competition, 'id' | 'slug' | 'name' | 'description' | 'format' | 'status' | 'visibility' | 'registration' | 'ownerId' | 'adminIds' | 'settings' | 'joinCode'>;
+type Comp = Pick<Competition, 'id' | 'slug' | 'name' | 'description' | 'format' | 'status' | 'visibility' | 'registration' | 'ownerId' | 'adminIds' | 'settings' | 'joinCode' | 'venueId' | 'venueName'>;
 
 function useAction() {
   const router = useRouter();
@@ -85,6 +86,7 @@ export function ManageClient({ competition: c, participants, counts, share, open
             </Tabs.Trigger>
           ) : null}
           <Tabs.Trigger value="participants" className={tab}>Participants</Tabs.Trigger>
+          {c.format !== 'leaderboard' ? <Tabs.Trigger value="venue" className={tab}>Venue</Tabs.Trigger> : null}
           <Tabs.Trigger value="settings" className={tab}>Settings</Tabs.Trigger>
           <Tabs.Trigger value="admins" className={tab}>Organizers</Tabs.Trigger>
         </Tabs.List>
@@ -95,6 +97,9 @@ export function ManageClient({ competition: c, participants, counts, share, open
         </Tabs.Content>
         <Tabs.Content value="participants" className="pt-4 outline-none">
           <ParticipantsPanel c={c} participants={participants} />
+        </Tabs.Content>
+        <Tabs.Content value="venue" className="pt-4 outline-none">
+          <VenueScheduler competitionId={c.id} venueId={c.venueId ?? null} venueName={c.venueName ?? null} started={c.status === 'active'} />
         </Tabs.Content>
         <Tabs.Content value="settings" className="pt-4 outline-none">
           <SettingsPanel c={c} owner={owner} />

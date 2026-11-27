@@ -93,6 +93,7 @@ export default async function CompetitionPage({ params, searchParams }: Props) {
               <span>{c.participantCount} {c.participantCount === 1 ? 'player' : 'players'}</span>
               <span aria-hidden>·</span>
               <span>by {c.ownerName}</span>
+              {c.venueSlug && c.venueName ? <><span aria-hidden>·</span><Link href={`/venues/${c.venueSlug}`} className="underline-offset-4 hover:underline">{c.venueName}</Link></> : null}
               <WatchingCount />
             </p>
           </div>

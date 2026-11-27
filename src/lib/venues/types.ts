@@ -1,0 +1,171 @@
+/** Venue and booking domain types. Times: UTC ms for instants, venue-local minutes for slots. */
+
+export const SPORTS = ['football', 'futsal', 'basketball', 'netball', 'volleyball', 'tennis', 'padel', 'pool', 'gaming', 'other'] as const;
+export type Sport = (typeof SPORTS)[number];
+
+export const SPORT_LABEL: Record<Sport, string> = {
+  football: 'Football', futsal: 'Futsal', basketball: 'Basketball', netball: 'Netball', volleyball: 'Volleyball',
+  tennis: 'Tennis', padel: 'Padel', pool: 'Pool', gaming: 'Gaming', other: 'Other',
+};
+
+export interface Court {
+  id: string;
+  name: string;
+  sport: Sport;
+  surface: string;
+  lit: boolean;
+  /** Kwacha per hour when no price rule matches. */
+  baseRate: number;
+  active: boolean;
+  order: number;
+}
+
+export interface PriceRule {
+  id: string;
+  name: string;
+  /** null = all courts. */
+  courtIds: string[] | null;
+  /** 0 = Monday … 6 = Sunday. */
+  days: number[];
+  fromMin: number;
+  toMin: number;
+  /** Kwacha per hour. */
+  rate: number;
+}
+
+/** Opening hours per weekday (0 = Monday). close may exceed 1440 to run past midnight; null = closed. */
+export type OpeningHours = ({ open: number; close: number } | null)[];
+
+export type DepositRule = { kind: 'percent'; value: number } | { kind: 'fixed'; value: number };
+
+export interface Venue {
+  id: string;
+  slug: string;
+  code: string;
+  name: string;
+  area: string;
+  city: string;
+  address: string;
+  description: string;
+  sports: Sport[];
+  phone: string;
+  whatsapp: string;
+  timezone: string;
+  slotMinutes: 30 | 60;
+  hours: OpeningHours;
+  closures: { from: string; to: string; note: string }[];
+  courts: Court[];
+  priceRules: PriceRule[];
+  bookingMode: 'request' | 'instant';
+  holdMinutes: number;
+  advanceDays: number;
+  cancelCutoffHours: number;
+  deposit: DepositRule | null;
+  /** Manual payment instructions shown when online collection isn't connected. */
+  payTo: string;
+  paymentsConnected: boolean;
+  paymentProvider: 'pawapay' | 'fake' | null;
+  ownerId: string;
+  ownerName: string;
+  ownerIsAnonymous: boolean;
+  managerIds: string[];
+  staffIds: string[];
+  visibility: 'public' | 'unlisted';
+  status: 'active' | 'paused';
+  createdAt: number;
+  updatedAt: number;
+}
+
+export type IntervalKind = 'booking' | 'hold' | 'block' | 'fixture';
+
+export interface Interval {
+  /** Venue-local minutes since the day's midnight; e may exceed 1440. */
+  s: number;
+  e: number;
+  k: IntervalKind;
+  /** bookingId, or competitionId/matchId for fixtures. */
+  ref: string;
+  /** Holds: UTC ms after which the interval no longer blocks. */
+  until?: number;
+  label?: string;
+}
+
+export interface DayDoc {
+  date: string;
+  busy: Record<string, Interval[]>;
+  updatedAt: number;
+}
+
+export type BookingStatus =
+  | 'pending' // requested, held, waiting for the venue
+  | 'awaiting_payment' // accepted, held, waiting for a deposit
+  | 'confirmed'
+  | 'completed'
+  | 'cancelled'
+  | 'no_show'
+  | 'expired'
+  | 'declined';
+
+export const ACTIVE_STATUSES: BookingStatus[] = ['pending', 'awaiting_payment', 'confirmed'];
+
+export type PaymentMethod = 'cash' | 'mtn' | 'airtel' | 'zamtel' | 'bank' | 'online' | 'other';
+
+export interface PaymentEntry {
+  id: string;
+  at: number;
+  by: string | null;
+  byName: string;
+  amount: number;
+  method: PaymentMethod;
+  ref: string;
+  voided?: boolean;
+  voidReason?: string;
+}
+
+export interface PriceLine { fromMin: number; toMin: number; rate: number; rule: string | null }
+
+export interface Booking {
+  id: string;
+  code: string;
+  kind: 'booking' | 'block';
+  courtId: string;
+  date: string;
+  startMin: number;
+  endMin: number;
+  startAt: number;
+  endAt: number;
+  status: BookingStatus;
+  source: 'walk_in' | 'phone' | 'whatsapp' | 'online' | 'series';
+  customerName: string;
+  customerPhone: string | null;
+  customerUid: string | null;
+  price: number;
+  priceLines: PriceLine[];
+  priceOverride: { amount: number; reason: string } | null;
+  depositDue: number;
+  paid: number;
+  payments: PaymentEntry[];
+  holdExpiresAt: number | null;
+  seriesId: string | null;
+  note: string;
+  checkedInAt: number | null;
+  cancelReason: string | null;
+  history: { at: number; by: string | null; byName: string; action: string; note?: string }[];
+  createdBy: string | null;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export type SlotState = 'free' | 'held' | 'busy' | 'closed' | 'past';
+
+export interface SlotCell { start: number; end: number; state: SlotState; price: number }
+
+export const VENUE_LIMITS = {
+  courts: 12,
+  priceRules: 20,
+  closures: 20,
+  maxDurationMin: 6 * 60,
+  maxAdvanceDays: 90,
+  historyMax: 20,
+  openRequestsPerSession: 2,
+};

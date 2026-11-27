@@ -77,6 +77,10 @@ export interface Competition {
   /** Reported + disputed matches waiting on an organizer or opponent. */
   attentionCount: number;
   summary: { championId: string | null; championName: string | null; finishedAt: number | null };
+  /** Venue the competition is played at (fixtures can be auto-scheduled into its courts). */
+  venueId?: string | null;
+  venueName?: string | null;
+  venueSlug?: string | null;
   createdAt: number;
   updatedAt: number;
 }
@@ -166,6 +170,11 @@ export interface Match {
   disputeNote: string | null;
   scheduledAt: number | null;
   venue: string | null;
+  /** Set when the match holds a slot on a venue's court. */
+  venueId?: string | null;
+  courtId?: string | null;
+  slotDate?: string | null;
+  endAt?: number | null;
   history: HistoryEntry[];
 }
 

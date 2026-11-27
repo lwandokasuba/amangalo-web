@@ -1,5 +1,5 @@
 /* Amangalo service worker: offline shell + last 10 competitions, network-first for pages. */
-const VERSION = 'v1';
+const VERSION = 'v2';
 const SHELL = `ama-shell-${VERSION}`;
 const PAGES = `ama-pages-${VERSION}`;
 const STATIC = `ama-static-${VERSION}`;
@@ -51,7 +51,7 @@ self.addEventListener('fetch', (event) => {
     event.respondWith((async () => {
       try {
         const res = await Promise.race([fetch(req), timeout(8000)]);
-        if (res.ok && url.pathname.startsWith('/competitions/')) {
+        if (res.ok && (url.pathname.startsWith('/competitions/') || url.pathname.startsWith('/venues/') || url.pathname.startsWith('/b/'))) {
           const cache = await caches.open(PAGES);
           await cache.put(req, res.clone());
           trim(PAGES, MAX_PAGES);

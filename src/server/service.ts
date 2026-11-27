@@ -17,6 +17,7 @@ import type { Caller } from './auth';
 import { verifyToken } from './auth';
 import { adminAuth, adminDb, adminRtdb } from './firebaseAdmin';
 import { badRequest, conflict, forbidden, HttpError, notFound } from './http';
+import { rateLimit, touchCompetition } from './shared';
 import {
   joinCode as makeJoinCode, randomSuffix, searchKeywords, secretToken, sha256, slugify,
 } from './ids';
@@ -31,16 +32,7 @@ type ParticipantDoc = Participant & { claimTokenHash?: string | null };
 /* Helpers                                                             */
 /* ------------------------------------------------------------------ */
 
-/** Invalidates cached pages and nudges live viewers to refresh. */
-async function touch(competitionId: string) {
-  revalidateTag(compTag(competitionId));
-  revalidateTag(LIST_TAG);
-  try {
-    await adminRtdb.ref(`live/${competitionId}/version`).set(Date.now());
-  } catch (err) {
-    console.error('RTDB version bump failed', err);
-  }
-}
+const touch = touchCompetition;
 
 async function syncAdmins(competitionId: string, ownerId: string, adminIds: string[]) {
   const value: Record<string, true> = { [ownerId]: true };
@@ -80,21 +72,6 @@ function history(caller: Caller | null, action: HistoryEntry['action'], m: Pick<
 
 function pushHistory(m: Match, entry: HistoryEntry): HistoryEntry[] {
   return [...(m.history ?? []), entry].slice(-LIMITS.historyMax);
-}
-
-async function rateLimit(key: string, max: number, windowMs: number) {
-  const ref = adminDb.collection(COLLECTIONS.rateLimits).doc(key);
-  await adminDb.runTransaction(async (tx) => {
-    const snap = await tx.get(ref);
-    const now = Date.now();
-    const data = snap.data() as { count: number; start: number } | undefined;
-    if (!data || now - data.start > windowMs) {
-      tx.set(ref, { count: 1, start: now, expiresAt: new Date(now + windowMs) });
-      return;
-    }
-    if (data.count >= max) throw new HttpError(429, 'Too many requests. Please wait a little and try again.');
-    tx.update(ref, { count: data.count + 1 });
-  });
 }
 
 function counts(matches: Match[]) {
@@ -678,8 +655,20 @@ export async function scheduleMatch(caller: Caller, id: string, mid: string, inp
   const c = await loadCompetition(id);
   requireOrganizer(c, caller);
   const ref = matchesRef(id).doc(mid);
-  if (!(await ref.get()).exists) throw notFound('Match not found.');
-  await ref.update({ scheduledAt: input.scheduledAt, venue: input.venue || null });
+  const snap = await ref.get();
+  if (!snap.exists) throw notFound('Match not found.');
+  const m = { ...(snap.data() as Match), id: mid };
+  const moved = m.scheduledAt !== input.scheduledAt || (m.venue ?? null) !== (input.venue || null);
+  if (m.slotDate && moved) {
+    // A manual change takes the match off the venue's court calendar.
+    const { releaseFixture } = await import('./venueService');
+    await releaseFixture(id, m);
+  }
+  await ref.update({
+    scheduledAt: input.scheduledAt,
+    venue: input.venue || null,
+    ...(m.slotDate && moved ? { venueId: null, courtId: null, slotDate: null, endAt: null } : {}),
+  });
   await touch(id);
 }
 

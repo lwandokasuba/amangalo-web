@@ -13,7 +13,7 @@ interface Result { id: string; slug: string; name: string }
 const SHORTCUTS: [string, string][] = [
   ['⌘ K', 'Open command menu'],
   ['C', 'Create a competition'],
-  ['G then H / B / Y', 'Go to Home, Browse, Yours'],
+  ['G then H / B / V / Y', 'Go to Home, Browse, Venues, Yours'],
   ['J / K', 'Move down / up a list'],
   ['Enter', 'Open the selected row'],
   ['E', 'Enter result for the selected match'],
@@ -47,7 +47,7 @@ export default function CommandMenu() {
       const key = e.key.toLowerCase();
       if (pendingG.current) {
         pendingG.current = false;
-        const dest = { h: '/', b: '/competitions', y: '/dashboard' }[key];
+        const dest = { h: '/', b: '/competitions', v: '/venues', y: '/dashboard' }[key];
         if (dest) { e.preventDefault(); router.push(dest); }
         return;
       }
@@ -122,6 +122,8 @@ export default function CommandMenu() {
             <Command.Item onSelect={() => go('/competitions/new')} className={item}><Plus {...icon} /> Create competition <kbd className="ml-auto text-2xs">C</kbd></Command.Item>
             <Command.Item onSelect={() => go('/')} className={item}><Home {...icon} /> Go to Home <kbd className="ml-auto text-2xs">G H</kbd></Command.Item>
             <Command.Item onSelect={() => go('/competitions')} className={item}><Compass {...icon} /> Browse competitions <kbd className="ml-auto text-2xs">G B</kbd></Command.Item>
+            <Command.Item onSelect={() => go('/venues')} className={item}><Compass {...icon} /> Find a court <kbd className="ml-auto text-2xs">G V</kbd></Command.Item>
+            <Command.Item onSelect={() => go('/venues/new')} className={item}><Plus {...icon} /> List your venue</Command.Item>
             <Command.Item onSelect={() => go('/dashboard')} className={item}><LayoutList {...icon} /> Your competitions <kbd className="ml-auto text-2xs">G Y</kbd></Command.Item>
             <Command.Item onSelect={() => { const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; store.set(KEYS.theme, next); applyTheme(next); setOpen(false); }} className={item}>
               <Sun {...icon} className="hidden [[data-theme=dark]_&]:block" /><Moon {...icon} className="hidden [[data-theme=light]_&]:block" /> Switch theme

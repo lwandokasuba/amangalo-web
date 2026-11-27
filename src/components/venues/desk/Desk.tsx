@@ -1,0 +1,294 @@
+'use client';
+
+import dynamic from 'next/dynamic';
+import Link from 'next/link';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Ban, CalendarRange, Check, ExternalLink, Repeat, Settings2, X } from 'lucide-react';
+import { Button, ButtonLink } from '@/components/ui/button';
+import { EmptyState, Notice, Skeleton } from '@/components/ui/notice';
+import { api, ApiError } from '@/lib/client/api';
+import { useRequiredSession } from '@/lib/client/hooks';
+import { cn } from '@/lib/cn';
+import { liveIntervals } from '@/lib/venues/intervals';
+import { formatKwacha, rateAt } from '@/lib/venues/pricing';
+import { fmtDate, fmtMinutes, fmtRange, localToUtc } from '@/lib/venues/time';
+import { hoursFor } from '@/lib/venues/availability';
+import type { Interval } from '@/lib/venues/types';
+import { DateStrip } from '../DateStrip';
+import { useVenueLive } from '../useVenueLive';
+import type { DeskBooking, DeskData, DeskVenue } from './types';
+
+const WalkInSheet = dynamic(() => import('./WalkInSheet'), { ssr: false });
+const BookingSheet = dynamic(() => import('./BookingSheet'), { ssr: false });
+const BlockSheet = dynamic(() => import('./BlockSheet'), { ssr: false });
+const SeriesSheet = dynamic(() => import('./SeriesSheet'), { ssr: false });
+
+type Open =
+  | { kind: 'walkin'; courtId: string; start: number }
+  | { kind: 'booking'; id: string }
+  | { kind: 'block' }
+  | { kind: 'series' }
+  | null;
+
+export function Desk({ venue, today, dates, welcome }: { venue: DeskVenue; today: string; dates: string[]; welcome: boolean }) {
+  const { status, user } = useRequiredSession();
+  const [date, setDate] = useState(today);
+  const [data, setData] = useState<DeskData | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [court, setCourt] = useState(venue.courts.find((c) => c.active)?.id ?? '');
+  const [open, setOpen] = useState<Open>(null);
+  const [now, setNow] = useState(Date.now());
+
+  const load = useCallback(async () => {
+    try {
+      setData(await api<DeskData>(`/api/venues/${venue.id}/desk?date=${date}`));
+      setError(null);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Couldn’t load the calendar. Check your connection.');
+    }
+  }, [venue.id, date]);
+
+  useEffect(() => {
+    if (!user) return;
+    setData(null);
+    void load();
+  }, [user, load]);
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 30000);
+    return () => clearInterval(t);
+  }, []);
+  useVenueLive(venue.id, date, () => void load());
+
+  const courts = venue.courts.filter((c) => c.active).sort((a, b) => a.order - b.order);
+  const byId = useMemo(() => new Map((data?.bookings ?? []).map((b) => [b.id, b])), [data]);
+  const allIds = [venue.ownerId, ...(venue.managerIds ?? []), ...(venue.staffIds ?? [])];
+
+  if (status === 'unknown') return <Skeleton className="h-40" />;
+  if (!user || !allIds.includes(user.uid)) {
+    return (
+      <EmptyState title="Only venue staff can open the desk." action={<Link href={`/login?next=/venues/${venue.slug}/desk`} className="text-sm underline underline-offset-4">Sign in as staff</Link>}>
+        Ask the owner for a staff invite link.
+      </EmptyState>
+    );
+  }
+
+  const active = (data?.bookings ?? []).filter((b) => b.kind === 'booking' && ['pending', 'awaiting_payment', 'confirmed', 'completed', 'no_show'].includes(b.status));
+  const hours = hoursFor(venue, date);
+  const totalSlots = hours ? courts.length * Math.floor((hours.close - hours.open) / venue.slotMinutes) : 0;
+  const bookedSlots = active.filter((b) => b.status !== 'pending').reduce((a, b) => a + (b.endMin - b.startMin) / venue.slotMinutes, 0);
+  const expected = active.filter((b) => b.status !== 'pending').reduce((a, b) => a + b.price, 0);
+  const collected = (data?.bookings ?? []).reduce((a, b) => a + b.paid, 0);
+  const selected = open?.kind === 'booking' ? (byId.get(open.id) ?? data?.requests.find((r) => r.id === open.id) ?? null) : null;
+  const done = () => { setOpen(null); void load(); };
+
+  return (
+    <div className="space-y-4">
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-2xs font-medium uppercase text-fg-3">Desk</p>
+          <h1 className="truncate text-xl font-semibold">{venue.name}</h1>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" variant="secondary" onClick={() => setOpen({ kind: 'block' })}><Ban size={16} strokeWidth={1.5} aria-hidden /> Block time</Button>
+          <Button size="sm" variant="secondary" onClick={() => setOpen({ kind: 'series' })}><Repeat size={16} strokeWidth={1.5} aria-hidden /> Weekly</Button>
+          {data && data.role !== 'staff' ? <ButtonLink href={`/venues/${venue.slug}/manage`} size="sm" variant="secondary"><Settings2 size={16} strokeWidth={1.5} aria-hidden /> Manage</ButtonLink> : null}
+          <ButtonLink href={`/venues/${venue.slug}`} size="sm" variant="ghost"><ExternalLink size={16} strokeWidth={1.5} aria-hidden /> Public page</ButtonLink>
+        </div>
+      </header>
+
+      {welcome ? (
+        <Notice tone="accent" title="Your venue is ready">
+          Tap a free slot to add a walk-in or phone booking. Players can request slots at <Link href={`/v/${venue.code}`} className="font-mono underline underline-offset-4">/v/{venue.code}</Link>.
+          {user.isAnonymous ? <> <Link href={`/register?next=/venues/${venue.slug}/desk`} className="underline underline-offset-4">Add your account</Link> to keep it and list it publicly.</> : null}
+        </Notice>
+      ) : null}
+
+      {data?.requests.length ? (
+        <section aria-label="Requests" className="rounded-md border border-accent/50">
+          <h2 className="flex h-9 items-center justify-between border-b border-border bg-accent-soft px-3 text-2xs font-medium uppercase text-fg-2">
+            <span>Requests ({data.requests.length})</span><span className="normal-case tracking-normal">Accept before the hold runs out</span>
+          </h2>
+          <ul>
+            {data.requests.map((r) => <RequestRow key={r.id} r={r} venue={venue} now={now} onOpen={() => setOpen({ kind: 'booking', id: r.id })} onDone={load} />)}
+          </ul>
+        </section>
+      ) : null}
+
+      <DateStrip dates={dates} value={date} onChange={setDate} today={today} />
+
+      <div className="grid grid-cols-3 divide-x divide-border rounded-md border border-border text-center">
+        <Stat label="Booked" value={`${bookedSlots}/${totalSlots}`} />
+        <Stat label="Expected" value={formatKwacha(expected)} />
+        <Stat label="Collected" value={formatKwacha(collected)} />
+      </div>
+
+      {error ? <Notice tone="error" action={<Button size="sm" variant="secondary" onClick={() => void load()}>Try again</Button>}>{error}</Notice> : null}
+
+      {!hours ? (
+        <EmptyState title={`Closed on ${fmtDate(date, { weekday: 'long' })}.`}>Change opening hours in Manage.</EmptyState>
+      ) : !data ? (
+        <div className="space-y-2">{[0, 1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-12" />)}</div>
+      ) : (
+        <>
+          {courts.length > 1 ? (
+            <div className="scrollbar-none -mx-4 flex gap-1.5 overflow-x-auto px-4 md:hidden" role="tablist" aria-label="Court">
+              {courts.map((c) => (
+                <button key={c.id} type="button" role="tab" aria-selected={court === c.id} onClick={() => setCourt(c.id)}
+                  className={cn('inline-flex h-10 shrink-0 items-center rounded-full border px-3 text-sm', court === c.id ? 'border-accent bg-accent-soft text-fg' : 'border-border-strong text-fg-2')}>
+                  {c.name}
+                </button>
+              ))}
+            </div>
+          ) : null}
+          <div className="grid gap-3 md:grid-cols-[repeat(auto-fit,minmax(180px,1fr))]">
+            {courts.map((c) => (
+              <section key={c.id} aria-label={c.name} className={cn(c.id !== court && 'hidden md:block')}>
+                <h3 className="mb-2 hidden text-2xs font-medium uppercase text-fg-3 md:block">{c.name}</h3>
+                <Timeline
+                  venue={venue}
+                  date={date}
+                  courtId={c.id}
+                  intervals={liveIntervals(data.day.busy[c.id], now)}
+                  bookings={byId}
+                  now={now}
+                  onFree={(start) => setOpen({ kind: 'walkin', courtId: c.id, start })}
+                  onBooking={(id) => setOpen({ kind: 'booking', id })}
+                />
+              </section>
+            ))}
+          </div>
+        </>
+      )}
+
+      {open?.kind === 'walkin' && data ? (
+        <WalkInSheet venue={venue} date={date} courtId={open.courtId} start={open.start} intervals={liveIntervals(data.day.busy[open.courtId], now)} onClose={() => setOpen(null)} onDone={done} />
+      ) : null}
+      {open?.kind === 'booking' && selected ? <BookingSheet venue={venue} booking={selected} role={data!.role} onClose={() => setOpen(null)} onDone={done} /> : null}
+      {open?.kind === 'block' ? <BlockSheet venue={venue} date={date} onClose={() => setOpen(null)} onDone={done} /> : null}
+      {open?.kind === 'series' ? <SeriesSheet venue={venue} date={date} onClose={() => setOpen(null)} onDone={done} /> : null}
+    </div>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="px-2 py-2">
+      <p className="text-2xs uppercase text-fg-3">{label}</p>
+      <p className="text-md font-semibold tnum">{value}</p>
+    </div>
+  );
+}
+
+function RequestRow({ r, venue, now, onOpen, onDone }: { r: DeskBooking; venue: DeskVenue; now: number; onOpen: () => void; onDone: () => void }) {
+  const [busy, setBusy] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const court = venue.courts.find((c) => c.id === r.courtId)?.name ?? 'Court';
+  const mins = r.holdExpiresAt ? Math.max(0, Math.round((r.holdExpiresAt - now) / 60000)) : null;
+  const act = async (action: 'accept' | 'decline') => {
+    setBusy(action);
+    setErr(null);
+    try {
+      await api(`/api/venues/${venue.id}/bookings/${r.id}/${action}`, { body: action === 'decline' ? { reason: 'Not available' } : {} });
+      onDone();
+    } catch (e) {
+      setErr(e instanceof ApiError ? e.message : 'Failed. Try again.');
+    } finally {
+      setBusy(null);
+    }
+  };
+  return (
+    <li className="border-b border-border px-3 py-2 last:border-0">
+      <div className="flex items-center gap-2">
+        <button type="button" onClick={onOpen} className="min-w-0 flex-1 text-left">
+          <span className="block truncate font-medium">{r.customerName}</span>
+          <span className="block truncate text-xs text-fg-3">{fmtDate(r.date)} · {fmtRange(r.startMin, r.endMin)} · {court} · {formatKwacha(r.price)}{r.status === 'awaiting_payment' ? ' · awaiting deposit' : ''}{mins != null ? ` · held ${mins}m` : ''}</span>
+        </button>
+        {r.status === 'pending' ? (
+          <>
+            <Button size="sm" variant="ghost" aria-label={`Decline ${r.customerName}`} loading={busy === 'decline'} onClick={() => act('decline')}><X size={16} /></Button>
+            <Button size="sm" loading={busy === 'accept'} onClick={() => act('accept')}><Check size={16} aria-hidden /> Accept</Button>
+          </>
+        ) : null}
+      </div>
+      {err ? <p className="mt-1 text-xs text-live">{err}</p> : null}
+    </li>
+  );
+}
+
+/** One court's day: free slots as rows, bookings/holds/blocks/fixtures as spanning blocks. */
+function Timeline({ venue, date, courtId, intervals, bookings, now, onFree, onBooking }: {
+  venue: DeskVenue;
+  date: string;
+  courtId: string;
+  intervals: Interval[];
+  bookings: Map<string, DeskBooking>;
+  now: number;
+  onFree: (start: number) => void;
+  onBooking: (id: string) => void;
+}) {
+  const hours = hoursFor(venue, date)!;
+  const court = venue.courts.find((c) => c.id === courtId)!;
+  const rows: React.ReactNode[] = [];
+  const step = venue.slotMinutes;
+  for (let t = hours.open; t < hours.close;) {
+    const hit = intervals.find((i) => i.s <= t && t < i.e);
+    if (hit) {
+      const end = Math.min(hit.e, hours.close);
+      const span = Math.max(1, Math.ceil((end - Math.max(hit.s, t)) / step));
+      const b = bookings.get(hit.ref);
+      const owed = b ? Math.max(0, b.price - b.paid) : 0;
+      const paidDot = b ? (b.paid >= b.price && b.price > 0 ? 'bg-success' : b.paid > 0 ? 'bg-warning' : 'border border-fg-3') : '';
+      rows.push(
+        <button
+          key={`${hit.ref}-${t}`}
+          type="button"
+          data-row
+          onClick={() => (hit.k === 'fixture' ? undefined : onBooking(hit.ref))}
+          style={{ minHeight: span * 48 - 4 }}
+          className={cn(
+            'flex w-full flex-col items-start justify-center rounded border px-3 py-1.5 text-left text-sm',
+            hit.k === 'booking' && 'border-border-strong bg-surface',
+            hit.k === 'hold' && 'border-dashed border-accent/70 bg-[repeating-linear-gradient(135deg,transparent_0_6px,var(--accent-soft)_6px_12px)]',
+            hit.k === 'block' && 'border-border bg-hover text-fg-2',
+            hit.k === 'fixture' && 'cursor-default border-info/50 bg-info/10',
+          )}
+        >
+          <span className="flex w-full items-center gap-2">
+            <span className="text-xs text-fg-3 tnum">{fmtRange(hit.s, hit.e)}</span>
+            {b && b.kind === 'booking' ? <span aria-label={b.paid >= b.price ? 'Paid' : b.paid > 0 ? 'Part paid' : 'Not paid'} className={cn('ml-auto h-2 w-2 rounded-full', paidDot)} /> : null}
+          </span>
+          <span className="w-full truncate font-medium">
+            {hit.k === 'fixture' ? hit.label : b ? b.customerName : hit.label ?? 'Booked'}
+          </span>
+          {b && b.kind === 'booking' ? (
+            <span className="text-xs text-fg-3">
+              {b.status === 'pending' ? `Request · held ${Math.max(0, Math.round(((b.holdExpiresAt ?? now) - now) / 60000))}m` : b.status === 'awaiting_payment' ? 'Awaiting deposit' : owed > 0 ? `${formatKwacha(owed)} to collect` : 'Paid'}
+              {b.checkedInAt ? ' · checked in' : ''}
+            </span>
+          ) : null}
+        </button>,
+      );
+      t = Math.max(t + step, Math.ceil((end - hours.open) / step) * step + hours.open);
+    } else {
+      const start = t; // capture: t keeps advancing after this row is built
+      const past = localToUtc(date, start + step, venue.timezone) <= now;
+      const price = rateAt(venue, court, date, start).rate;
+      rows.push(
+        <button
+          key={`free-${start}`}
+          type="button"
+          data-row
+          disabled={past}
+          onClick={() => onFree(start)}
+          aria-label={`Add booking at ${fmtMinutes(start)}`}
+          className="flex h-11 w-full items-center justify-between rounded border border-dashed border-border px-3 text-sm text-fg-3 hover:border-accent hover:text-fg disabled:opacity-40"
+        >
+          <span className="tnum">{fmtMinutes(t)}</span>
+          <span className="tnum">{past ? '' : `+ ${formatKwacha(price)}`}</span>
+        </button>,
+      );
+      t += step;
+    }
+  }
+  return <div className="space-y-1">{rows.length ? rows : <p className="text-sm text-fg-3"><CalendarRange size={14} className="inline" /> No slots.</p>}</div>;
+}

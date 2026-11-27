@@ -73,3 +73,139 @@ export const eventSchema = z.object({
   name: z.string().regex(/^[a-z_]{2,40}$/),
   props: z.record(z.union([z.string().max(100), z.number(), z.boolean()])).optional(),
 });
+
+/* ------------------------------------------------------------------ */
+/* Venues                                                              */
+/* ------------------------------------------------------------------ */
+
+const minute = z.number().int().min(0).max(1800);
+const dateStr = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'must be YYYY-MM-DD');
+const phone = z.string().trim().max(20).regex(/^[+\d\s()-]*$/, 'must be a phone number');
+const kwacha = z.number().finite().min(0).max(100_000);
+const sport = z.enum(['football', 'futsal', 'basketball', 'netball', 'volleyball', 'tennis', 'padel', 'pool', 'gaming', 'other']);
+
+export const courtSchema = z.object({
+  id: z.string().min(1).max(20).optional(),
+  name: z.string().trim().min(1).max(30),
+  sport,
+  surface: z.string().trim().max(30).default(''),
+  lit: z.boolean().default(false),
+  baseRate: kwacha,
+  active: z.boolean().default(true),
+});
+
+export const priceRuleSchema = z.object({
+  id: z.string().min(1).max(20).optional(),
+  name: z.string().trim().min(1).max(30),
+  courtIds: z.array(z.string().max(20)).max(12).nullable(),
+  days: z.array(z.number().int().min(0).max(6)).min(1).max(7),
+  fromMin: minute,
+  toMin: minute,
+  rate: kwacha,
+}).refine((r) => r.toMin > r.fromMin, { message: 'end must be after start', path: ['toMin'] });
+
+const hoursSchema = z.array(z.object({ open: minute, close: minute }).refine((h) => h.close > h.open, 'close must be after open').nullable()).length(7);
+
+export const createVenueSchema = z.object({
+  name: z.string().trim().min(2).max(60),
+  area: z.string().trim().max(60).default(''),
+  city: z.string().trim().max(40).default('Lusaka'),
+  sports: z.array(sport).min(1).max(6),
+  courtCount: z.number().int().min(1).max(12),
+  courtSport: sport,
+  rate: kwacha,
+  hours: hoursSchema,
+  phone: phone.default(''),
+});
+
+export const updateVenueSchema = z.object({
+  name: z.string().trim().min(2).max(60).optional(),
+  area: z.string().trim().max(60).optional(),
+  city: z.string().trim().max(40).optional(),
+  address: z.string().trim().max(120).optional(),
+  description: z.string().trim().max(500).optional(),
+  sports: z.array(sport).min(1).max(6).optional(),
+  phone: phone.optional(),
+  whatsapp: phone.optional(),
+  slotMinutes: z.union([z.literal(30), z.literal(60)]).optional(),
+  hours: hoursSchema.optional(),
+  closures: z.array(z.object({ from: dateStr, to: dateStr, note: z.string().trim().max(60) })).max(20).optional(),
+  courts: z.array(courtSchema).min(1).max(12).optional(),
+  priceRules: z.array(priceRuleSchema).max(20).optional(),
+  bookingMode: z.enum(['request', 'instant']).optional(),
+  holdMinutes: z.number().int().min(15).max(24 * 60).optional(),
+  advanceDays: z.number().int().min(1).max(90).optional(),
+  cancelCutoffHours: z.number().int().min(0).max(168).optional(),
+  deposit: z.union([
+    z.object({ kind: z.literal('percent'), value: z.number().min(1).max(100) }),
+    z.object({ kind: z.literal('fixed'), value: kwacha }),
+  ]).nullable().optional(),
+  payTo: z.string().trim().max(80).optional(),
+  visibility: z.enum(['public', 'unlisted']).optional(),
+  status: z.enum(['active', 'paused']).optional(),
+});
+
+export const createBookingSchema = z.object({
+  requestId: z.string().regex(/^[A-Za-z0-9_-]{12,40}$/),
+  courtId: z.string().min(1).max(20),
+  date: dateStr,
+  startMin: minute,
+  endMin: minute,
+  customerName: z.string().trim().min(1).max(40),
+  customerPhone: phone.optional().nullable(),
+  source: z.enum(['walk_in', 'phone', 'whatsapp', 'online']).default('online'),
+  note: z.string().trim().max(200).default(''),
+  payment: z.object({ amount: kwacha, method: z.enum(['cash', 'mtn', 'airtel', 'zamtel', 'bank', 'other']), ref: z.string().trim().max(40).default('') }).optional(),
+  priceOverride: z.object({ amount: kwacha, reason: z.string().trim().min(1).max(80) }).optional(),
+});
+
+export const blockSchema = z.object({
+  requestId: z.string().regex(/^[A-Za-z0-9_-]{12,40}$/),
+  courtIds: z.array(z.string().max(20)).min(1).max(12),
+  date: dateStr,
+  startMin: minute,
+  endMin: minute,
+  reason: z.enum(['maintenance', 'private_event', 'power_cut', 'other']),
+  note: z.string().trim().max(80).default(''),
+  cancelAffected: z.boolean().default(false),
+});
+
+export const recordPaymentSchema = z.object({
+  amount: z.number().finite().min(-100_000).max(100_000).refine((n) => n !== 0, 'cannot be zero'),
+  method: z.enum(['cash', 'mtn', 'airtel', 'zamtel', 'bank', 'other']),
+  ref: z.string().trim().max(40).default(''),
+});
+export const voidPaymentSchema = z.object({ paymentId: z.string().min(1).max(40), reason: z.string().trim().min(1).max(80) });
+export const cancelBookingSchema = z.object({ reason: z.string().trim().max(80).default('') });
+export const moveBookingSchema = z.object({ courtId: z.string().min(1).max(20), date: dateStr, startMin: minute, endMin: minute });
+export const collectSchema = z.object({ phone: phone.min(9), network: z.enum(['mtn', 'airtel', 'zamtel']), amount: kwacha.optional() });
+export const seriesSchema = z.object({
+  courtId: z.string().min(1).max(20),
+  weekday: z.number().int().min(0).max(6),
+  startMin: minute,
+  endMin: minute,
+  from: dateStr,
+  until: dateStr.nullable().default(null),
+  customerName: z.string().trim().min(1).max(40),
+  customerPhone: phone.optional().nullable(),
+  weeks: z.number().int().min(1).max(12).default(8),
+});
+export const venueInviteSchema = z.object({ role: z.enum(['manager', 'staff']) });
+export const connectPaymentsSchema = z.object({
+  provider: z.enum(['pawapay', 'fake']),
+  apiKey: z.string().trim().min(8).max(400),
+  webhookSecret: z.string().trim().min(8).max(400),
+  accountId: z.string().trim().max(100).default(''),
+});
+export const autoScheduleSchema = z.object({
+  venueId: z.string().min(1).max(40),
+  from: dateStr,
+  weekdays: z.array(z.number().int().min(0).max(6)).min(1).max(7),
+  windowFrom: minute,
+  windowTo: minute,
+  courtIds: z.array(z.string().max(20)).min(1).max(12),
+  matchMinutes: z.number().int().min(15).max(240),
+  restMinutes: z.number().int().min(0).max(24 * 60),
+  apply: z.boolean().default(false),
+  planHash: z.string().max(80).optional(),
+});

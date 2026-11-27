@@ -16,3 +16,5 @@ env:
     value: "1:1084795051575:web:09e329d0999dcf661aa9b2"
   - variable: CRON_SECRET
     secret: cron-secret
+  - variable: PAYMENT_CREDENTIALS_KEY
+    secret: payment-credentials-key

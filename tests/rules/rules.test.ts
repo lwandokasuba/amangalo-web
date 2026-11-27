@@ -20,6 +20,12 @@ beforeAll(async () => {
     await setDoc(doc(ctx.firestore(), 'joinCodes/ABC123'), { competitionId: 'c1' });
     await set(ref(ctx.database(), 'competitionAdmins/c1'), { owner: true });
     await set(ref(ctx.database(), 'live/c1/matches/m1'), { homeScore: 0, awayScore: 0, updatedAt: 1, updatedBy: 'owner' });
+    await setDoc(doc(ctx.firestore(), 'venues/v1'), { name: 'East Park', ownerId: 'owner' });
+    await setDoc(doc(ctx.firestore(), 'venues/v1/bookings/b1'), { customerName: 'A', customerPhone: '260977000000', customerUid: 'u1' });
+    await setDoc(doc(ctx.firestore(), 'venues/v1/days/20261205'), { busy: {} });
+    await setDoc(doc(ctx.firestore(), 'venues/v1/payments/p1'), { amount: 100 });
+    await setDoc(doc(ctx.firestore(), 'venueSecrets/v1'), { creds: 'x' });
+    await set(ref(ctx.database(), 'venueLive/v1/20261205'), 1);
   });
 });
 
@@ -44,6 +50,25 @@ describe('Firestore', () => {
   it('users can read only their own profile', async () => {
     await assertSucceeds(getDoc(doc(env.authenticatedContext('u1').firestore(), 'users/u1')));
     await assertFails(getDoc(doc(env.authenticatedContext('u2').firestore(), 'users/u1')));
+  });
+});
+
+describe('Venues', () => {
+  it('venue profiles are public but read-only', async () => {
+    await assertSucceeds(getDoc(doc(env.unauthenticatedContext().firestore(), 'venues/v1')));
+    await assertFails(setDoc(doc(env.authenticatedContext('owner').firestore(), 'venues/v1'), { name: 'X' }));
+  });
+  it('bookings (names, phones), days, payments and secrets are server-only, even for the booker and owner', async () => {
+    await assertFails(getDoc(doc(env.authenticatedContext('u1').firestore(), 'venues/v1/bookings/b1')));
+    await assertFails(getDoc(doc(env.authenticatedContext('owner').firestore(), 'venues/v1/bookings/b1')));
+    await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), 'venues/v1/days/20261205')));
+    await assertFails(getDoc(doc(env.authenticatedContext('owner').firestore(), 'venues/v1/payments/p1')));
+    await assertFails(getDoc(doc(env.authenticatedContext('owner').firestore(), 'venueSecrets/v1')));
+    await assertFails(setDoc(doc(env.authenticatedContext('owner').firestore(), 'venues/v1/bookings/b2'), { customerName: 'B' }));
+  });
+  it('venueLive signal is readable by anyone and writable by no client', async () => {
+    await assertSucceeds(get(ref(env.unauthenticatedContext().database(), 'venueLive/v1')));
+    await assertFails(set(ref(env.authenticatedContext('owner').database(), 'venueLive/v1/20261205'), 2));
   });
 });
 

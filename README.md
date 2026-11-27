@@ -10,6 +10,47 @@ Leagues, knockouts and leaderboards your whole WhatsApp group can follow. Built 
 - **Light on data:** server-rendered pages, no Firebase SDK on first load, an offline-capable PWA, and Lite mode (auto-on with the phone's data saver).
 - **Linear-style UI:** neutral layers, hairline borders, ⌘K command menu and keyboard shortcuts on desktop. Light and dark themes.
 
+## Venues: court booking
+
+For futsal and basketball courts, sports centres, pool halls and gaming lounges that rent space by the hour.
+
+- **Operators** list a venue in under a minute at `/venues/new` with courts, a price per hour and opening hours. Everything else is managed under `/venues/[slug]/manage`:
+  - peak and weekend price rules, per court or for all courts
+  - closed dates and 30- or 60-minute slots
+  - request or instant booking, hold time, advance window and free-cancellation cutoff
+  - deposits, as a percentage or a fixed amount
+  - a staff team with owner, manager and staff roles, invited by link
+  - a printable QR poster linking to `/v/CODE`
+- **The desk** (`/venues/[slug]/desk`) is the day timeline per court:
+  - a request queue with holds that count down
+  - three-tap walk-in and phone bookings
+  - mark paid (cash, MTN or Airtel reference) or send a MoMo payment request
+  - check-in, no-show and move
+  - weekly recurring bookings
+  - **Block time**, which lists affected bookings, cancels them and gives one WhatsApp button per customer
+  - a running total of booked slots, money expected and money collected
+- **Players** open the venue page and see a live availability grid with prices. They request a slot with only a name and phone (no account), then get a booking link at `/b/…` with live status, deposit payment, `.ics` export, team sharing and self-cancellation before the cutoff.
+- **Competitions at venues:** in a competition's Manage → Venue tab, choose days, a time window, courts, match length and rest. Preview, then schedule. Fixtures are placed into free court slots without double-booking a court or a team, and knockout rounds come after their feeder matches. They then show on the venue desk and block those slots publicly.
+- **No double bookings:** each venue-day has one lock document (`venues/{id}/days/{YYYYMMDD}`). Every booking change runs in a Firestore transaction that re-checks overlaps. Request IDs make retries idempotent, and creating a booking is never queued offline.
+- **Privacy:** customer names and phones live in `bookings`, which no client can read under the security rules. The public grid returns only slot state and price. A daily cron removes phone numbers 12 months after the booking.
+
+### Deposits by mobile money
+
+Each venue connects **its own** [pawaPay](https://docs.pawapay.io) merchant account (MTN `MTN_MOMO_ZMB`, Airtel `AIRTEL_OAPI_ZMB`, Zamtel `ZAMTEL_ZMB`). Deposits settle directly to the venue; Amangalo never holds funds and takes no commission.
+
+- Credentials are encrypted at rest (AES-256-GCM) with `PAYMENT_CREDENTIALS_KEY` and stored in the server-only `venueSecrets` collection.
+- **Flow:** the player taps Pay. The server calls `POST /v2/deposits`, and the phone receives a PIN prompt. The page polls the server, which checks `GET /v2/deposits/{id}`. pawaPay's callback goes to `/api/payments/webhook/pawapay?v={venueId}`. The outcome is always re-read from pawaPay's API, so a forged callback cannot confirm a booking.
+- Without a connected account, players see the venue's own MoMo number and reference code, and staff mark the booking paid.
+- **Lenco** was evaluated, but its public API reference documents no mobile-money collection endpoint, so it is not integrated.
+- For development and e2e, `PAYMENTS_FAKE=1` enables a "Test payments" provider with signed webhooks.
+
+**Before going live with deposits:**
+- Each venue completes pawaPay's KYC itself.
+- Confirm with counsel that collection into the merchant's own account needs no payment-system licence for Amangalo.
+- Register Amangalo as a data controller with Zambia's Data Protection Commissioner (Data Protection Act 2021).
+
+Schedule `GET /api/cron/venues` (header `Authorization: Bearer $CRON_SECRET`) every 15 minutes. It expires unpaid holds, completes past bookings, reconciles pending payments and deletes old phone numbers.
+
 ## Stack
 
 | Layer | Choice |
@@ -53,7 +94,7 @@ With `NEXT_PUBLIC_USE_EMULATORS=1` the browser talks to the emulators, and the `
 | --- | --- |
 | `npm test` | Unit tests: format engine, name parsing, WCAG contrast of the theme tokens |
 | `npm run test:rules` | Security-rules tests (starts the emulators itself) |
-| `npm run e2e` | Playwright flows against a running `next start` with emulators: create, share, live scores, knockout to champion, leaderboard, join/report/confirm/dispute, account linking, Lite mode, themes, offline, OG image. Screenshots go to `e2e/screenshots/` |
+| `npm run e2e` | Playwright flows against a running `next start` with emulators (and `PAYMENTS_FAKE=1`). Competitions: create, share, live scores, knockout to champion, leaderboard, join/report/confirm/dispute, account linking, Lite mode, themes, offline, OG image. Venues: create venue, deposit and payments setup, walk-in, concurrent double-booking (one 201, one 409), player request, accept, MoMo deposit, signed/forged webhook, hold expiry via cron, power-cut block, fixture auto-scheduling. Screenshots go to `e2e/screenshots/` |
 | `npm run lint` / `npm run typecheck` | ESLint (`next/core-web-vitals`) and `tsc` |
 | `npm run analyze` | Production build with the bundle analyzer |
 
