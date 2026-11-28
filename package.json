@@ -11,7 +11,7 @@
     "test": "vitest run",
     "test:rules": "firebase emulators:exec --only firestore,database --project demo-amangalo \"vitest run --config vitest.rules.config.ts\"",
     "emulators": "firebase emulators:start --only auth,firestore,database --project demo-amangalo",
-    "e2e": "NODE_PATH=$(npm root -g) node e2e/run.cjs && NODE_PATH=$(npm root -g) node e2e/venues.cjs && NODE_PATH=$(npm root -g) node e2e/flexible.cjs",
+    "e2e": "NODE_PATH=$(npm root -g) node e2e/run.cjs && NODE_PATH=$(npm root -g) node e2e/venues.cjs && NODE_PATH=$(npm root -g) node e2e/flexible.cjs && NODE_PATH=$(npm root -g) node e2e/posters.cjs",
     "analyze": "ANALYZE=1 next build"
   },
   "dependencies": {

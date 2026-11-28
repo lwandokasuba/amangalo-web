@@ -42,6 +42,16 @@ async function createCompetition(page, { template, name, names, openJoin = false
 }
 
 /** Opens a match row by its status label and enters a score as the organizer. */
+/** After a result becomes final the sheet offers the full-time poster; "Done" closes it. */
+async function closeAfterResult(d) {
+  const done = d.getByRole('button', { name: 'Done', exact: true });
+  await Promise.race([
+    done.waitFor({ timeout: 15000 }).then(() => done.click()),
+    d.waitFor({ state: 'detached', timeout: 15000 }),
+  ]).catch(() => undefined);
+  await d.waitFor({ state: 'detached', timeout: 15000 });
+}
+
 async function enterResult(page, slug, rowFilter, { home = 2, away = 0, saveLabel = /Save result|Save correction/ } = {}) {
   await page.goto(`${BASE}/competitions/${slug}?tab=matches`);
   const row = page.locator('a[data-row]').filter(rowFilter).first();
@@ -59,7 +69,7 @@ async function enterResult(page, slug, rowFilter, { home = 2, away = 0, saveLabe
   for (let i = 0; i < home; i += 1) await inc.nth(0).click();
   for (let i = 0; i < away; i += 1) await inc.nth(1).click();
   await dialog.getByRole('button', { name: saveLabel }).click();
-  await dialog.waitFor({ state: 'detached', timeout: 15000 });
+  await closeAfterResult(dialog);
 }
 
 const scheduled = (page) => ({ has: page.locator('.sr-only', { hasText: /^Scheduled$/ }) });
@@ -124,7 +134,7 @@ const scheduled = (page) => ({ has: page.locator('.sr-only', { hasText: /^Schedu
     await sp.locator('[aria-live="polite"]', { hasText: '1–0' }).first().waitFor({ timeout: 10000 });
     await shot(sp, '03-mobile-spectator-live');
     await dialog.getByRole('button', { name: 'Save result' }).click();
-    await dialog.waitFor({ state: 'detached', timeout: 15000 });
+    await closeAfterResult(dialog);
 
     await sp.goto(`${BASE}/`);
     await sp.getByRole('heading', { name: 'Following' }).waitFor();
@@ -199,7 +209,7 @@ const scheduled = (page) => ({ has: page.locator('.sr-only', { hasText: /^Schedu
     d = b.p.getByRole('dialog');
     await d.getByRole('button', { name: /^Confirm \d+–\d+$/ }).click();
     console.log('  confirm clicked');
-    await d.waitFor({ state: 'detached', timeout: 15000 }).catch(async (e) => { await shot(b.p, 'fail-confirm'); console.log('  dialog:', (await d.innerText()).replace(/\n+/g, ' | ')); throw e; });
+    await closeAfterResult(d).catch(async (e) => { await shot(b.p, 'fail-confirm'); console.log('  dialog:', (await d.innerText()).replace(/\n+/g, ' | ')); throw e; });
 
     // Grand final: one player reports, the other disputes, the organizer settles it.
     await b.p.goto(`${BASE}/competitions/${de}`);
@@ -230,7 +240,7 @@ const scheduled = (page) => ({ has: page.locator('.sr-only', { hasText: /^Schedu
     if (await d.getByText('Level. Who went through?').count()) await d.locator('fieldset button').first().click();
     await d.getByRole('button', { name: /Save result|Save correction/ }).click();
     console.log('  settle clicked');
-    await d.waitFor({ state: 'detached', timeout: 15000 }).catch(async (e) => { await shot(org, 'fail-settle'); console.log('  dialog:', (await d.innerText()).replace(/\n+/g, ' | ')); throw e; });
+    await closeAfterResult(d).catch(async (e) => { await shot(org, 'fail-settle'); console.log('  dialog:', (await d.innerText()).replace(/\n+/g, ' | ')); throw e; });
     await org.goto(`${BASE}/competitions/${de}?tab=matches`);
     const disputed = await org.locator('.sr-only', { hasText: /^Disputed$/ }).count();
     if (disputed) throw new Error('dispute not settled');

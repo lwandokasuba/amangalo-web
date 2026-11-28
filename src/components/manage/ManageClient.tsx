@@ -15,6 +15,7 @@ import { Switch } from '@/components/ui/switch';
 import { api, ApiError, track } from '@/lib/client/api';
 import { useRequiredSession } from '@/lib/client/hooks';
 import { cn } from '@/lib/cn';
+import { kitFor, PALETTE } from '@/lib/poster/palette';
 import { parseNames } from '@/lib/formats';
 import { FORMAT_LABEL, type Competition, type Participant } from '@/lib/models';
 
@@ -140,6 +141,7 @@ function ParticipantsPanel({ c, participants }: { c: Comp; participants: Partici
   const [names, setNames] = useState('');
   const [rename, setRename] = useState<Participant | null>(null);
   const [renameValue, setRenameValue] = useState('');
+  const [kitValue, setKitValue] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
   const editable = c.status === 'draft' || c.format === 'leaderboard';
   const pending = participants.filter((p) => p.pending);
@@ -188,7 +190,8 @@ function ParticipantsPanel({ c, participants }: { c: Comp; participants: Partici
             {active.map((p, i) => (
               <li key={p.id} className="flex min-h-12 items-center gap-1 border-b border-border px-4 last:border-0 lg:min-h-10 lg:px-3">
                 <span className="w-6 text-right text-xs text-fg-3 tnum">{p.seed}</span>
-                <button type="button" onClick={() => { setRename(p); setRenameValue(p.name); }} className="ml-2 min-w-0 flex-1 truncate text-left hover:underline">{p.name}</button>
+                <span aria-hidden className="ml-2 h-3 w-3 shrink-0 rounded-full border border-black/20" style={{ background: kitFor(p).kit.bg }} />
+                <button type="button" onClick={() => { setRename(p); setRenameValue(p.name); setKitValue(p.kit ?? null); }} className="ml-1 min-w-0 flex-1 truncate text-left hover:underline">{p.name}</button>
                 {p.userId ? <span className="mr-1 hidden text-2xs text-fg-3 sm:inline">Claimed</span> : null}
                 {c.settings.entryFee ? (
                   <label className="mr-1 inline-flex h-10 items-center gap-1.5 px-1 text-xs text-fg-2">
@@ -233,9 +236,21 @@ function ParticipantsPanel({ c, participants }: { c: Comp; participants: Partici
         <p className="text-xs text-fg-3">Players are locked once a {FORMAT_LABEL[c.format].toLowerCase()} starts. You can still rename them and copy claim links.</p>
       )}
 
-      <Sheet open={Boolean(rename)} onOpenChange={(v) => !v && setRename(null)} title="Rename" side="center">
-        <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (rename && renameValue.trim()) void run('rename', async () => { await api(`/api/competitions/${c.id}/participants/${rename.id}`, { method: 'PATCH', body: { name: renameValue.trim() } }); setRename(null); }); }}>
+      <Sheet open={Boolean(rename)} onOpenChange={(v) => !v && setRename(null)} title="Team" side="center">
+        <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (rename && renameValue.trim()) void run('rename', async () => { await api(`/api/competitions/${c.id}/participants/${rename.id}`, { method: 'PATCH', body: { name: renameValue.trim(), kit: kitValue } }); setRename(null); }); }}>
           <Field label="Name" htmlFor="rename"><Input id="rename" value={renameValue} onChange={(e) => setRenameValue(e.target.value)} maxLength={40} autoFocus /></Field>
+          <fieldset>
+            <legend className="mb-1.5 text-sm font-medium">Poster colour</legend>
+            <div role="radiogroup" aria-label="Poster colour" className="flex flex-wrap gap-1.5">
+              <button type="button" role="radio" aria-checked={kitValue === null} onClick={() => setKitValue(null)}
+                className={cn('h-10 rounded-full border px-3 text-xs', kitValue === null ? 'border-accent bg-accent-soft font-medium' : 'border-border-strong text-fg-2')}>Auto</button>
+              {PALETTE.map((k) => (
+                <button key={k.key} type="button" role="radio" aria-checked={kitValue === k.key} aria-label={k.name} title={k.name} onClick={() => setKitValue(k.key)}
+                  className={cn('h-10 w-10 rounded-full border-2', kitValue === k.key ? 'border-accent ring-2 ring-accent/40' : 'border-black/15')} style={{ background: k.bg }} />
+              ))}
+            </div>
+            <p className="mt-1.5 text-xs text-fg-3">Used on matchday and full-time posters. If both teams pick the same colour, the away team switches.</p>
+          </fieldset>
           <Button type="submit" className="w-full" loading={busy === 'rename'}>Save</Button>
         </form>
       </Sheet>

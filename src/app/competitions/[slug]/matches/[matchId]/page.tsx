@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ChevronLeft } from 'lucide-react';
 import { MatchPage } from '@/components/competition/MatchSheet';
+import { matchPosterUrl } from '@/lib/poster/model';
 import { loadCompetitionPage } from '@/server/pages';
 import { matchSheetData } from '@/server/view';
 
@@ -11,7 +12,13 @@ type Props = { params: { slug: string; matchId: string } };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const data = await loadCompetitionPage(params.slug);
   const sheet = matchSheetData(data, params.matchId);
-  return { title: sheet ? `${sheet.home.name} v ${sheet.away.name} · ${data.competition.name}` : 'Match' };
+  if (!sheet) return { title: 'Match' };
+  const title = `${sheet.home.name} v ${sheet.away.name} · ${data.competition.name}`;
+  // WhatsApp, Facebook and X show the matchday poster, then the full-time one once confirmed.
+  const images = sheet.poster
+    ? [{ url: matchPosterUrl(params.slug, params.matchId, { size: 'og', style: 'split', v: sheet.poster.version }), width: 1200, height: 630, alt: sheet.poster.alt }]
+    : undefined;
+  return { title, openGraph: { title, images }, twitter: { card: images ? 'summary_large_image' : 'summary', images } };
 }
 
 export default async function MatchFullPage({ params }: Props) {

@@ -13,6 +13,9 @@ export interface ShareInfo {
   /** Pre-rendered plain-text table for groups where link previews don't load. */
   textTable: string;
   canJoin: boolean;
+  /** Posters available now (fixtures, results, table, champion). */
+  posters: { kind: 'fixtures' | 'results' | 'table' | 'champion'; version: string; alt: string }[];
+  venueId: string | null;
 }
 
 // The sheet (Radix Dialog, QR code) loads on first open, not with the page.

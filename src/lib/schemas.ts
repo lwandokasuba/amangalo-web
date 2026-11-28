@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { KIT_KEYS } from './poster/palette';
 import { FORMATS, LIMITS } from './models';
 
 const name = z.string().trim().min(1, 'is required').max(LIMITS.nameMax);
@@ -39,7 +40,12 @@ export const updateCompetitionSchema = z.object({
 });
 
 export const addParticipantsSchema = z.object({ names: z.array(participantName).min(1).max(LIMITS.maxParticipants) });
-export const updateParticipantSchema = z.object({ name: participantName.optional(), paid: z.boolean().optional() });
+export const updateParticipantSchema = z.object({
+  name: participantName.optional(),
+  paid: z.boolean().optional(),
+  /** Poster colour: a palette key, or null to go back to the automatic colour. */
+  kit: z.enum(KIT_KEYS).nullable().optional(),
+});
 export const seedOrderSchema = z.object({ order: z.array(z.string().min(1)).max(LIMITS.maxParticipants) });
 
 export const resultSchema = z.object({

@@ -5,6 +5,8 @@ import type { OrganizerInfo } from '@/components/competition/OrganizerBar';
 import type { ShareInfo } from '@/components/competition/ShareSheet';
 import { describeSource } from '@/lib/formats';
 import { FORMAT_LABEL } from '@/lib/models';
+import { availablePosters, buildChampionPoster, buildListPoster, buildMatchPoster, posterVersion, type CompPosterKind } from '@/lib/poster/model';
+import { posterSite } from './poster/request';
 import type { CompetitionData } from './repo';
 
 export function organizerInfo(d: CompetitionData): OrganizerInfo {
@@ -44,6 +46,8 @@ export function shareInfo(d: CompetitionData): ShareInfo {
     joinCode: c.joinCode,
     format: FORMAT_LABEL[c.format],
     textTable,
+    posters: compPosters(d),
+    venueId: c.venueId ?? null,
     canJoin: c.registration !== 'closed' && (c.status === 'draft' || (c.format === 'leaderboard' && c.status === 'active')),
   };
 }
@@ -68,7 +72,20 @@ export function matchSheetData(d: CompetitionData, matchId: string): MatchSheetD
       scoreLabel: c.settings.scoreLabel,
     },
     match: m,
+    poster: (() => {
+      const p = buildMatchPoster(d, m.id, posterSite());
+      return p ? { kind: p.kind, version: posterVersion(p), alt: p.alt, name: c.name, venueId: m.venueId ?? c.venueId ?? null } : null;
+    })(),
     home: person(m.homeId, m.homeDead ? 'Bye' : describeSource(m.homeFrom, d.matches)),
     away: person(m.awayId, m.awayDead ? 'Bye' : describeSource(m.awayFrom, d.matches)),
   };
+}
+
+/** Competition posters that have something to show, with their cache versions. */
+export function compPosters(d: CompetitionData): { kind: CompPosterKind; version: string; alt: string }[] {
+  const site = posterSite();
+  return availablePosters(d).flatMap((kind) => {
+    const p = kind === 'champion' ? buildChampionPoster(d, site) : buildListPoster(d, kind, site);
+    return p ? [{ kind, version: posterVersion(p), alt: p.alt }] : [];
+  });
 }
