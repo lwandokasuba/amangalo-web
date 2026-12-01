@@ -1,15 +1,7 @@
 import { z } from 'zod';
 import { requireCaller } from '@/server/auth';
-import { badRequest, handler, notFound, ok, parseBody } from '@/server/http';
-import { getVenue } from '@/server/venueRepo';
+import { badRequest, handler, ok, parseBody } from '@/server/http';
 import { addPhoto, updatePhotos } from '@/server/venueService';
-
-/** Public photo list (ids, colours, alt) for poster backdrops. */
-export const GET = handler(async (_req: Request, { params }: { params: { id: string } }) => {
-  const v = await getVenue(params.id);
-  if (!v) throw notFound('Venue not found.');
-  return ok({ name: v.name, photos: (v.photos ?? []).map((p) => ({ id: p.id, color: p.color, alt: p.alt })) }, { headers: { 'Cache-Control': 'public, max-age=300' } });
-});
 
 /** Multipart upload of an already-resized photo (see lib/client/imageProcess). */
 export const POST = handler(async (req: Request, { params }: { params: { id: string } }) => {

@@ -15,7 +15,6 @@ import { useSession } from '@/lib/client/hooks';
 import { cn } from '@/lib/cn';
 import { LocalTime } from './LocalTime';
 import { useLive } from './live';
-import { matchPosterTarget, PosterButton } from './PosterButton';
 import { ScoreStepper } from './ScoreStepper';
 
 export interface MatchSheetData {
@@ -30,8 +29,6 @@ export interface MatchSheetData {
     scoreLabel: string;
   };
   match: Match;
-  /** Matchday or full-time poster, when the match can have one. */
-  poster: { kind: 'matchday' | 'fulltime'; version: string; alt: string; name: string; venueId: string | null } | null;
   home: { id: string | null; name: string; userId: string | null };
   away: { id: string | null; name: string; userId: string | null };
 }
@@ -92,8 +89,6 @@ export function MatchPanel({ data, onDone }: { data: MatchSheetData; onDone: () 
   const [editing, setEditing] = useState(m.status !== 'confirmed');
   const [when, setWhen] = useState(toLocalInput(m.scheduledAt));
   const [venue, setVenue] = useState(m.venue ?? '');
-  // After an organizer saves or anyone confirms, keep the sheet open to offer the full-time poster.
-  const [justFinal, setJustFinal] = useState(false);
 
   // Follow live score updates made from another organizer's phone.
   useEffect(() => {
@@ -157,17 +152,10 @@ export function MatchPanel({ data, onDone }: { data: MatchSheetData; onDone: () 
     void run('save', async () => {
       const res = await api<{ status: string }>(`/api/competitions/${c.id}/matches/${m.id}/result`, { body, queueOffline: true });
       track('result_entered', { by: organizer ? 'organizer' : 'player', status: res.status });
-      if (res.status === 'confirmed') { setJustFinal(true); setEditing(false); }
-    }, organizer ? 'Result saved.' : 'Sent. Waiting for your opponent to confirm.', !organizer);
+    }, organizer ? 'Result saved.' : 'Sent. Waiting for your opponent to confirm.');
   };
 
   const title = useMemo(() => `${home.name} v ${away.name}`, [home.name, away.name]);
-  const posterTarget = data.poster ? matchPosterTarget({
-    slug: c.slug, matchId: m.id, kind: data.poster.kind, version: data.poster.version, alt: data.poster.alt, name: data.poster.name,
-    venueId: data.poster.venueId, home: home.name, away: away.name, score: m.homeScore != null ? `${m.homeScore}–${m.awayScore}` : undefined,
-  }) : null;
-  const [lite, setLite] = useState(false);
-  useEffect(() => setLite(document.documentElement.dataset.lite === '1'), []);
   const showSteppers = canEnter && editing;
 
   return (
@@ -232,23 +220,7 @@ export function MatchPanel({ data, onDone }: { data: MatchSheetData; onDone: () 
       {!running && c.status === 'draft' ? <Notice>This competition hasn’t started yet.</Notice> : null}
 
       {error ? <Notice tone="error">{error}</Notice> : null}
-      {info && !(justFinal && posterTarget?.title.startsWith('Full')) ? <Notice tone="success">{info}</Notice> : null}
-
-      {justFinal && data.poster?.kind === 'fulltime' && posterTarget ? (
-        <section aria-label="Share the result" className="flex items-center gap-3 rounded-md border border-accent/60 bg-accent-soft p-3">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          {!lite ? <img src={posterTarget.url({ style: 'split', size: 'feed', v: data.poster.version })} alt="" className="h-20 w-16 shrink-0 rounded object-cover" /> : null}
-          <div className="min-w-0 flex-1 space-y-2">
-            <p className="text-sm font-medium">Result saved. Share the full-time graphic?</p>
-            <div className="flex flex-wrap gap-2">
-              <PosterButton target={posterTarget} label="Share full-time graphic" variant="primary" size="sm" />
-              <Button size="sm" variant="ghost" onClick={onDone}>Done</Button>
-            </div>
-          </div>
-        </section>
-      ) : justFinal ? (
-        <Button variant="secondary" className="w-full" onClick={onDone}>Done</Button>
-      ) : null}
+      {info ? <Notice tone="success">{info}</Notice> : null}
 
       <div className="flex flex-col gap-2">
         {organizer && running && m.status === 'scheduled' ? (
@@ -265,7 +237,7 @@ export function MatchPanel({ data, onDone }: { data: MatchSheetData; onDone: () 
           </Button>
         ) : null}
         {canConfirm ? (
-          <Button size="lg" onClick={() => run('confirm', async () => { await api(`/api/competitions/${c.id}/matches/${m.id}/confirm`, { body: {} }); track('result_confirmed'); setJustFinal(true); }, 'Confirmed.', false)} loading={busy === 'confirm'}>
+          <Button size="lg" onClick={() => run('confirm', async () => { await api(`/api/competitions/${c.id}/matches/${m.id}/confirm`, { body: {} }); track('result_confirmed'); }, 'Confirmed.')} loading={busy === 'confirm'}>
             Confirm {m.homeScore}–{m.awayScore}
           </Button>
         ) : null}
@@ -283,10 +255,6 @@ export function MatchPanel({ data, onDone }: { data: MatchSheetData; onDone: () 
           </div>
         ) : null}
       </div>
-
-      {posterTarget && !justFinal ? (
-        <PosterButton target={posterTarget} label={data.poster!.kind === 'fulltime' ? 'Full-time poster' : 'Matchday poster'} variant="secondary" className="w-full" />
-      ) : null}
 
       {organizer && running && !['bye', 'void'].includes(m.status) ? (
         <details className="rounded-md border border-border">

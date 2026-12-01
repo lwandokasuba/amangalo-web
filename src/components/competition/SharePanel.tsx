@@ -1,12 +1,10 @@
 'use client';
 
-import { Check, Copy, ImageIcon, QrCode } from 'lucide-react';
+import { Check, Copy, QrCode } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Sheet } from '@/components/ui/sheet';
 import { track } from '@/lib/client/api';
-import { COMP_POSTER_LABEL, compPosterTarget } from './PosterButton';
-import { PosterSheet } from './PosterSheet';
 import type { ShareInfo } from './ShareSheet';
 function WhatsAppIcon() {
   return (
@@ -21,7 +19,6 @@ export default function SharePanel({ info, open, setOpen }: { info: ShareInfo; o
   const [origin, setOrigin] = useState('');
   const [copied, setCopied] = useState<string | null>(null);
   const [qr, setQr] = useState<string | null>(null);
-  const [poster, setPoster] = useState<ShareInfo['posters'][number] | null>(null);
 
   useEffect(() => setOrigin(window.location.origin), []);
   const shortUrl = `${origin}/c/${info.joinCode}`;
@@ -57,18 +54,6 @@ export default function SharePanel({ info, open, setOpen }: { info: ShareInfo; o
           >
             <WhatsAppIcon /> Share to WhatsApp
           </a>
-          {info.posters.length ? (
-            <section aria-label="Posters" className="rounded-md border border-border p-3">
-              <h3 className="mb-2 flex items-center gap-1.5 text-sm font-medium"><ImageIcon size={14} strokeWidth={1.5} aria-hidden /> Posters for Status and groups</h3>
-              <div className="flex flex-wrap gap-1.5">
-                {info.posters.map((p) => (
-                  <button key={p.kind} type="button" onClick={() => setPoster(p)} className="inline-flex h-10 items-center rounded-full border border-border-strong px-3 text-sm hover:bg-hover lg:h-8">
-                    {p.kind === 'fixtures' ? 'This round’s fixtures' : p.kind === 'results' ? 'Latest results' : COMP_POSTER_LABEL[p.kind]}
-                  </button>
-                ))}
-              </div>
-            </section>
-          ) : null}
           <div className="grid grid-cols-2 gap-2">
             <Button variant="secondary" onClick={() => copy('link', shortUrl)}>
               {copied === 'link' ? <Check size={16} aria-hidden /> : <Copy size={16} strokeWidth={1.5} aria-hidden />}
@@ -96,13 +81,6 @@ export default function SharePanel({ info, open, setOpen }: { info: ShareInfo; o
             )}
           </div>
         </div>
-        {poster ? (
-        <PosterSheet
-          open
-          onOpenChange={(o) => !o && setPoster(null)}
-          target={compPosterTarget({ slug: info.slug, joinCode: info.joinCode, name: info.name, kind: poster.kind, version: poster.version, alt: poster.alt, venueId: info.venueId })}
-        />
-      ) : null}
-    </Sheet>
+      </Sheet>
   );
 }

@@ -94,8 +94,6 @@ export interface Participant {
   paid: boolean;
   /** Joined through an "approval" registration and not yet accepted. */
   pending: boolean;
-  /** Poster colour chosen by an organiser (a palette key); otherwise derived from the id. */
-  kit?: string | null;
   createdAt: number;
 }
 

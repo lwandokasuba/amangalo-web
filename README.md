@@ -52,21 +52,6 @@ Each venue connects **its own** [pawaPay](https://docs.pawapay.io) merchant acco
 
 Schedule `GET /api/cron/venues` (header `Authorization: Bearer $CRON_SECRET`) every 15 minutes. It expires unpaid holds, completes past bookings, reconciles pending payments and deletes old phone numbers.
 
-## Match posters
-
-- **Matchday and full-time graphics, made automatically** from fixtures and scores, in three original styles: Split, Floodlight and Terrace.
-- **Sizes:** WhatsApp Status 9:16 and post 4:5.
-- **More posters:** fixtures and results round-ups, the league table, and a Champions poster.
-- **Team colours:**
-  - every team gets a colour and a monogram badge; there's no logo upload yet
-  - organisers can change the colour
-  - when two teams' colours clash, the away team switches
-- **Backdrop:** team colours, a venue photo, or the user's own photo. The photo is combined on the phone and never uploaded.
-- **Sharing:** the phone's share sheet (WhatsApp Status, Instagram, Facebook), with Download as the fallback.
-- **Link previews:** match links show the poster.
-- **After a result:** the sheet offers "Share full-time graphic" once an organiser saves a result or a player confirms one.
-- **Design notes:** `docs/design/posters/`.
-
 ## Stack
 
 | Layer | Choice |
@@ -110,7 +95,7 @@ With `NEXT_PUBLIC_USE_EMULATORS=1` the browser talks to the emulators, and the `
 | --- | --- |
 | `npm test` | Unit tests: format engine, name parsing, WCAG contrast of the theme tokens |
 | `npm run test:rules` | Security-rules tests (starts the emulators itself) |
-| `npm run e2e` | Playwright flows against a running `next start` with emulators (and `PAYMENTS_FAKE=1`). Competitions: create, share, live scores, knockout to champion, leaderboard, join/report/confirm/dispute, account linking, Lite mode, themes, offline, OG image. Venues: create venue, deposit and payments setup, walk-in, concurrent double-booking (one 201, one 409), player request, accept, MoMo deposit, signed/forged webhook, hold expiry via cron, power-cut block, fixture auto-scheduling. Posters (`e2e/posters.cjs`): every style and size, cache versions, link previews, the poster sheet with a custom photo, the post-result prompt, team colours, Lite mode. Flexible bookings (`e2e/flexible.cjs`): 26-week company bookings, block payments, moving a whole series, player reschedule, staff and team-to-team swaps, league matches in teams' slots. Screenshots go to `e2e/screenshots/` |
+| `npm run e2e` | Playwright flows against a running `next start` with emulators (and `PAYMENTS_FAKE=1`). Competitions: create, share, live scores, knockout to champion, leaderboard, join/report/confirm/dispute, account linking, Lite mode, themes, offline, OG image. Venues: create venue, deposit and payments setup, walk-in, concurrent double-booking (one 201, one 409), player request, accept, MoMo deposit, signed/forged webhook, hold expiry via cron, power-cut block, fixture auto-scheduling. Flexible bookings (`e2e/flexible.cjs`): 26-week company bookings, block payments, moving a whole series, player reschedule, staff and team-to-team swaps, league matches in teams' slots. Screenshots go to `e2e/screenshots/` |
 | `npm run lint` / `npm run typecheck` | ESLint (`next/core-web-vitals`) and `tsc` |
 | `npm run analyze` | Production build with the bundle analyzer |
 

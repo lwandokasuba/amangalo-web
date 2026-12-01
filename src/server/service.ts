@@ -254,7 +254,7 @@ export async function addParticipants(caller: Caller, id: string, names: string[
   await touch(id);
 }
 
-export async function updateParticipant(caller: Caller, id: string, pid: string, patch: { name?: string; paid?: boolean; pending?: boolean; kit?: string | null }) {
+export async function updateParticipant(caller: Caller, id: string, pid: string, patch: { name?: string; paid?: boolean; pending?: boolean }) {
   await adminDb.runTransaction(async (tx) => {
     const c = await loadCompetition(id, tx);
     requireOrganizer(c, caller);
@@ -264,7 +264,6 @@ export async function updateParticipant(caller: Caller, id: string, pid: string,
     const update: Record<string, unknown> = {};
     const compUpdate: Record<string, unknown> = { updatedAt: Date.now() };
     if (patch.paid !== undefined) update.paid = patch.paid;
-    if (patch.kit !== undefined) update.kit = patch.kit;
     if (patch.pending === false && snap.data()!.pending) {
       update.pending = false;
       compUpdate.participantCount = FieldValue.increment(1);

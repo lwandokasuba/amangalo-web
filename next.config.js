@@ -9,11 +9,6 @@ const nextConfig = {
   experimental: {
     serverComponentsExternalPackages: ['firebase-admin'],
     optimizePackageImports: ['lucide-react'],
-    // Poster fonts are read from disk at render time; make sure the build ships them.
-    outputFileTracingIncludes: {
-      '/competitions/[slug]/matches/[matchId]/poster': ['./src/server/poster/fonts/**'],
-      '/competitions/[slug]/poster/[kind]': ['./src/server/poster/fonts/**'],
-    },
   },
   async redirects() {
     return [
