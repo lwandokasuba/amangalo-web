@@ -40,7 +40,8 @@ const anon = async () => (await authCall('accounts:signUp', { returnSecureToken:
 
 async function shot(page, name, height) {
   await page.addStyleTag({ content: HIDE_TABBAR });
-  await page.waitForTimeout(400);
+  await page.mouse.move(0, 0);
+  await page.waitForTimeout(1000);
   const full = await page.evaluate(() => document.documentElement.scrollHeight);
   await page.screenshot({ path: path.join(OUT, name), type: 'jpeg', quality: 86, fullPage: true, clip: { x: 0, y: 0, width: 360, height: Math.min(height, full) } });
   console.log(`  saved ${name} (${Math.round(fs.statSync(path.join(OUT, name)).size / 1024)} KB)`);
@@ -126,6 +127,28 @@ async function shot(page, name, height) {
   });
   await api(owner, `/api/competitions/${comp.id}/start`, {});
   await api(owner, `/api/competitions/${comp.id}/venue`, { venueId: vid });
+
+  // A company's regular booking: Tue & Thu lunchtime for six months, first month paid in one go.
+  const series = await api(owner, `/api/venues/${vid}/series`, {
+    courtId: 'c2', weekdays: [1, 3], startMin: H(12), endMin: H(13), from: day(1), until: null,
+    customerName: 'Zanaco staff', customerPhone: '0977 410 200', note: 'Invoiced monthly', weeks: 26,
+  });
+  await api(owner, `/api/venues/${vid}/series/${series.seriesId}`, { action: 'pay', amount: 2400, method: 'bank', ref: 'INV-2611' });
+
+  // Two teams with confirmed bookings; one offers the other a swap by booking ref.
+  const D3 = day(off + 3);
+  const teamA = await api(await anon(), `/api/venues/${vid}/bookings`, {
+    requestId: rid('s'), courtId: 'c1', date: D3, startMin: H(18), endMin: H(19), customerName: 'Kabulonga United', customerPhone: '0966 403 118', source: 'online',
+  });
+  const teamB = await api(await anon(), `/api/venues/${vid}/bookings`, {
+    requestId: rid('s'), courtId: 'c2', date: D3, startMin: H(20), endMin: H(21), customerName: 'Chelstone Ballers', customerPhone: '0966 220 981', source: 'online',
+  });
+  for (const b of [teamA, teamB]) {
+    await api(owner, `/api/venues/${vid}/bookings/${b.id}/accept`, {});
+    await api(owner, `/api/venues/${vid}/bookings/${b.id}/payments`, { amount: b.depositDue, method: 'mtn', ref: 'MP2611.5530' });
+  }
+  const teamBView = await api(null, `/api/bookings/${encodeURIComponent(teamB.token)}`, undefined, 'GET');
+  await api(null, `/api/bookings/${encodeURIComponent(teamA.token)}/swap-offer`, { code: teamBView.booking.code });
 
   const browser = await chromium.launch();
 
@@ -214,6 +237,26 @@ async function shot(page, name, height) {
   const y = Math.max(0, (await op.evaluate(() => window.scrollY)) + box.y - 120);
   await op.screenshot({ path: path.join(OUT, '5-league-schedule.jpg'), type: 'jpeg', quality: 86, fullPage: true, clip: { x: 0, y, width: 360, height: 600 } });
   console.log('  saved 5-league-schedule.jpg');
+
+  // 6. Regular bookings: a company's six-month block, paid monthly.
+  await op.goto(`${BASE}/venues/${venue.slug}/desk`);
+  await op.getByRole('button', { name: 'Regulars' }).click();
+  await op.getByRole('dialog').getByText('Zanaco staff').click();
+  await op.getByRole('dialog').getByRole('button', { name: 'Record payment' }).waitFor();
+  await op.addStyleTag({ content: HIDE_TABBAR });
+  await op.waitForTimeout(500);
+  await op.screenshot({ path: path.join(OUT, '6-regulars.jpg'), type: 'jpeg', quality: 86, clip: { x: 0, y: 0, width: 360, height: 780 } });
+  console.log('  saved 6-regulars.jpg');
+
+  // 7. A team accepts another team's swap offer from its booking link.
+  {
+    const ctx = await browser.newContext(phone);
+    const p = await ctx.newPage();
+    await p.goto(`${BASE}/b/${encodeURIComponent(teamB.token)}`);
+    await p.getByText('Kabulonga United wants to swap slots').waitFor();
+    await shot(p, '7-swap.jpg', 900);
+    await ctx.close();
+  }
 
   await browser.close();
   fs.writeFileSync(path.join(OUT, 'demo.json'), JSON.stringify({ venue: venue.slug, competition: comp.slug, D1, D2 }, null, 2));

@@ -246,7 +246,7 @@ function ChangeBooking({ data, token, onDone }: { data: Data; token: string; onD
     <section aria-label="Change booking" className="space-y-3">
       <div className="grid grid-cols-2 gap-2">
         <Button variant={mode === 'move' ? 'primary' : 'secondary'} onClick={() => { setMode(mode === 'move' ? null : 'move'); setError(null); }}><CalendarClock size={16} strokeWidth={1.5} aria-hidden /> Change time</Button>
-        <Button variant={mode === 'swap' ? 'primary' : 'secondary'} onClick={() => { setMode(mode === 'swap' ? null : 'swap'); setError(null); }}><ArrowLeftRight size={16} strokeWidth={1.5} aria-hidden /> Swap with a team</Button>
+        <Button variant={mode === 'swap' ? 'primary' : 'secondary'} onClick={() => { setMode(mode === 'swap' ? null : 'swap'); setError(null); }}><ArrowLeftRight size={16} strokeWidth={1.5} aria-hidden /> Swap with team</Button>
       </div>
       {mode === 'move' ? (
         <div className="space-y-3 rounded-md border border-border p-3">
