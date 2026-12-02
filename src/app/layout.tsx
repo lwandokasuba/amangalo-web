@@ -12,8 +12,8 @@ const inter = Inter({
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000'),
-  title: { default: 'Amangalo: leagues, brackets and leaderboards', template: '%s · Amangalo' },
-  description: 'Run your league, knockout or leaderboard from your phone. Tables, brackets and scores your whole WhatsApp group can follow. Free.',
+  title: { default: 'Amangalo · Leagues and court bookings', template: '%s · Amangalo' },
+  description: 'Leagues and court bookings. Run your league, knockout or leaderboard from your phone, and book courts at venues near you. Tables, brackets and scores your whole WhatsApp group can follow. Free.',
   applicationName: 'Amangalo',
   manifest: '/manifest.webmanifest',
   appleWebApp: { capable: true, title: 'Amangalo', statusBarStyle: 'black-translucent' },

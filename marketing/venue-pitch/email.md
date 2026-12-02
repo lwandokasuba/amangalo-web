@@ -59,7 +59,7 @@ You can also run leagues and tournaments at [Venue]. Fixtures are scheduled stra
 
 Thanks,
 [Your name]
-Amangalo · [Link]
+Amangalo · leagues and court bookings · [Link]
 
 ---
 

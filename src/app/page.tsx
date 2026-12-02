@@ -39,6 +39,7 @@ export default async function HomePage() {
       <section className="hero-wash -mx-4 px-4 pb-8 pt-4 lg:-mx-8 lg:px-8 lg:pt-10">
         <div className="grid gap-8 lg:grid-cols-[1fr_380px] lg:items-center">
           <div className="space-y-5">
+            <p className="text-2xs font-medium uppercase tracking-wide text-accent-text">Amangalo · Leagues and court bookings</p>
             <h1 className="text-2xl font-semibold">Run your league from your phone.</h1>
             <p className="max-w-md text-md text-fg-2">
               Tables, brackets and scores your whole WhatsApp group can follow. Free, no app to install, light on data.
