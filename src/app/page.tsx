@@ -27,10 +27,10 @@ const SAMPLE_TABLE = [
 const FOLLOWED = 'Matero Rangers';
 
 const MOMENTS = [
-  { title: 'Live scores', body: 'The organiser taps plus or minus, and everyone with the link sees the score change.' },
-  { title: 'Results both sides sign off', body: 'One captain reports the score and the other confirms it. After 24 hours it stands.' },
-  { title: 'Shared on WhatsApp', body: 'Share a link, a six-letter code or a QR, or paste the table in as text.' },
-  { title: 'Light on data', body: 'Pages load without an app download, and Lite mode follows your phone’s data saver.' },
+  { title: 'Live scores', body: 'The organiser taps plus or minus. Everyone with the link sees it change.' },
+  { title: 'Results both sides sign off', body: 'One captain reports it, the other confirms. After 24 hours it stands.' },
+  { title: 'Shared on WhatsApp', body: 'Send a link, a six-letter code or a QR to the group.' },
+  { title: 'Light on data', body: 'No app download. Lite mode follows your phone’s data saver.' },
 ];
 
 const QUESTIONS = [
@@ -58,7 +58,7 @@ export default async function LandingPage() {
         <nav aria-label="Main" className="container">
           <Link href="/" className="home" aria-label="Amangalo home"><Wordmark /></Link>
           <ul>
-            <li><Link href="/competitions">Browse</Link></li>
+            <li className="narrow-hide"><Link href="/competitions">Browse</Link></li>
             <li className="wide"><Link href="/venues">Venues</Link></li>
             <li className="wide"><Link href="/dashboard">Yours</Link></li>
             <SignedOut><li><Link href="/login">Sign in</Link></li></SignedOut>
