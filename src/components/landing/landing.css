@@ -4,11 +4,12 @@
 /* Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V4 · weakest: P, a free tool argues little; the head says who runs the league and the questions answer the real doubts (cost, accounts, deposits) */
 /* waive 48: the Hairline kernel ships its own palette as hex fallbacks; every one is overridden below through --hairline-* tokens */
 /* waive 80: the board is a Hairline figure the owner asked for by name; it is the product's own idea (a court slot lifting) and answers the pointer, not decoration */
+/* waive 44c: the 64px is the board's empty sky inside the figure's fixed 5:4 frame; the drawing itself sits level with the text */
 /* waive 37: Inter is the app's body face and stays, in place of the theme's Albert Sans; figures use the system mono so the page downloads one font, not three */
 
 /* Tokens only at :root (no rules), so nothing leaks into the app's pages after a client-side navigation; every rule is scoped to .lp. */
 :root {
-  --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 24px; --space-xl: 40px; --space-2xl: 64px; --space-3xl: 96px;
+  --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 24px; --space-xl: 40px; --space-2xl: 64px; --space-3xl: 96px;
   --text-sm: 0.875rem; --text-md: 1rem; --text-lg: 1.25rem;
   --text-display: clamp(2.75rem, 5vw + 1rem, 5.25rem); --text-section: clamp(2rem, 2.5vw + 1rem, 3.5rem);
   --text-title: clamp(1.25rem, 0.75vw + 0.875rem, 1.625rem); --text-lead: clamp(1.125rem, 0.35vw + 1rem, 1.375rem);
@@ -114,6 +115,7 @@ html:has(.lp) { scrollbar-color: var(--color-muted) var(--color-paper); }
 .lp-sheet thead th:nth-child(2) { text-align: left; }
 .lp-sheet tr.you { background: var(--color-paper-3); }
 .lp-sheet tr.you .pts { background: var(--color-accent); color: var(--color-accent-ink); }
+@media (max-width: 24rem) { .lp-sheet th, .lp-sheet td, .lp-sheet tbody th { padding-inline: var(--space-2xs); } .lp-sheet td { font-size: var(--text-md); } }
 
 /* Named moments as rows. */
 .lp-rows { margin: 0; padding: 0; list-style: none; border-bottom: var(--rule-hair) solid var(--color-rule); }

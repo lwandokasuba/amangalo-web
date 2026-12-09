@@ -142,12 +142,11 @@ export default async function LandingPage() {
           <div className="container">
             <div className="lp-head">
               <h2 id="venue-title">Run your venue from one desk</h2>
-              <p className="lead">For futsal and basketball courts, sports centres and pool halls.</p>
-            </div>
+                          </div>
             <ol className="lp-stages">
-              <li><h3>List your venue</h3><p>Courts, prices and opening hours, in under a minute.</p></li>
-              <li><h3>Take requests</h3><p>Accept them before the hold runs out. Walk-ins take three taps.</p></li>
-              <li><h3>Get paid</h3><p>Deposits land in your own mobile-money account, with no commission.</p></li>
+              <li><h3>List your venue</h3><p>Courts, prices and hours, in a minute.</p></li>
+              <li><h3>Take requests</h3><p>Accept before the hold runs out.</p></li>
+              <li><h3>Get paid</h3><p>Deposits go to your own mobile-money account.</p></li>
             </ol>
             <Link href="/venues/new" className="btn btn--secondary">List your venue</Link>
           </div>
