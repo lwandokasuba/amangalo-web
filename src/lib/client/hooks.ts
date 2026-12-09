@@ -21,6 +21,12 @@ export function useSession() {
   return state;
 }
 
+/** True for a member signed in with an account (not a guest). */
+export function useSignedIn() {
+  const { user } = useSession();
+  return !!user && !user.isAnonymous;
+}
+
 /** Forces auth to load (for pages that need to know who you are). */
 export function useRequiredSession() {
   const state = useSession();

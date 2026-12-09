@@ -1,115 +1,209 @@
+import type { Metadata } from 'next';
+import Image from 'next/image';
 import Link from 'next/link';
-import { Plus } from 'lucide-react';
-import { CompetitionRows } from '@/components/CompetitionRows';
-import { HomePersonal } from '@/components/home/HomePersonal';
+import { SignedIn, SignedOut } from '@/components/auth/SignedIn';
+import { Wordmark } from '@/components/brand/Wordmark';
 import { JoinCodeForm } from '@/components/home/JoinCodeForm';
-import { ButtonLink } from '@/components/ui/button';
-import { FormatIcon } from '@/components/ui/icons';
-import { SectionTitle } from '@/components/ui/notice';
-import { FORMAT_DESCRIPTION, FORMAT_LABEL, FORMATS, type StandingRow } from '@/lib/models';
-import { listPublicCompetitions, type CompetitionSummary } from '@/server/repo';
+import { HairlineBooking } from '@/components/landing/HairlineBooking';
+import { listPublicCompetitions } from '@/server/repo';
+import '@/components/landing/hairline-kernel.css';
+import '@/components/landing/landing.css';
 
 export const revalidate = 60;
 
-const DEMO: Pick<StandingRow, 'rank' | 'name' | 'played' | 'gd' | 'points'>[] = [
-  { rank: 1, name: 'Kalingalinga Stars', played: 6, gd: 9, points: 16 },
-  { rank: 2, name: 'Chawama United', played: 6, gd: 5, points: 13 },
-  { rank: 3, name: 'Matero Rangers', played: 6, gd: 2, points: 10 },
-  { rank: 4, name: 'Kabwata Eagles', played: 6, gd: -3, points: 7 },
-  { rank: 5, name: 'Mtendere FC', played: 6, gd: -13, points: 2 },
+export const metadata: Metadata = {
+  title: { absolute: 'Amangalo · Leagues, live scores and court bookings in Zambia' },
+  description: 'Run your league from your phone: fixtures, tables, live scores and court bookings for Zambian sport. Free, and nothing to install.',
+};
+
+/** A sample table, so a visitor sees what their league will look like. Fictional teams; labelled as a sample. */
+const SAMPLE_TABLE = [
+  { team: 'Kalingalinga Stars', played: 6, gd: 9, points: 16 },
+  { team: 'Chawama United', played: 6, gd: 5, points: 13 },
+  { team: 'Matero Rangers', played: 6, gd: 2, points: 10 },
+  { team: 'Kabwata Eagles', played: 6, gd: -3, points: 7 },
+  { team: 'Mtendere FC', played: 6, gd: -13, points: 2 },
+];
+const FOLLOWED = 'Matero Rangers';
+
+const MOMENTS = [
+  { title: 'Live scores', body: 'The organiser taps plus or minus. Everyone with the link sees it change.' },
+  { title: 'Results both sides sign off', body: 'One captain reports it, the other confirms. After 24 hours it stands.' },
+  { title: 'Shared on WhatsApp', body: 'Send a link, a six-letter code or a QR to the group.' },
+  { title: 'Light on data', body: 'No app download. Lite mode follows your phone’s data saver.' },
 ];
 
-async function safeList(status: 'live' | 'active') {
+const QUESTIONS = [
+  { q: 'What does it cost?', a: 'Nothing, for players, organisers or venues.' },
+  { q: 'Do players need an account?', a: 'No. They join with a code or a link. Organisers can start as a guest.' },
+  { q: 'Will it work on my phone?', a: 'Yes, in the browser on any smartphone. Nothing to install.' },
+  { q: 'Where do deposits go?', a: 'Straight to the venue, by MTN, Airtel or Zamtel. Amangalo takes no commission.' },
+];
+
+async function onNow() {
   try {
-    return (await listPublicCompetitions({ status, limit: 6 })).items;
+    return (await listPublicCompetitions({ status: 'live', limit: 5 })).items;
   } catch (err) {
-    console.error('home list failed', err);
-    return [] as CompetitionSummary[];
+    console.error('landing list failed', err);
+    return [];
   }
 }
 
-export default async function HomePage() {
-  const [live, running] = await Promise.all([safeList('live'), safeList('active')]);
-  const recent = [...live, ...running.filter((c) => !live.some((l) => l.id === c.id))].slice(0, 6);
+export default async function LandingPage() {
+  const live = await onNow();
 
   return (
-    <>
-      <HomePersonal />
+    <div className="lp">
+      <header className="lp-nav">
+        <nav aria-label="Main" className="container">
+          <Link href="/" className="home" aria-label="Amangalo home"><Wordmark /></Link>
+          <ul>
+            <li className="narrow-hide"><Link href="/competitions">Browse</Link></li>
+            <li className="wide"><Link href="/venues">Venues</Link></li>
+            <li className="wide"><Link href="/dashboard">Yours</Link></li>
+            <SignedOut><li><Link href="/login">Sign in</Link></li></SignedOut>
+          </ul>
+          <SignedOut><Link href="/register" className="btn btn--primary btn--small">Start free</Link></SignedOut>
+          <SignedIn><Link href="/competitions/new" className="btn btn--primary btn--small">Create</Link></SignedIn>
+        </nav>
+      </header>
 
-      <section className="hero-wash -mx-4 px-4 pb-8 pt-4 lg:-mx-8 lg:px-8 lg:pt-10">
-        <div className="grid gap-8 lg:grid-cols-[1fr_380px] lg:items-center">
-          <div className="space-y-5">
-            <p className="text-2xs font-medium uppercase tracking-wide text-accent-text">Amangalo · Leagues and court bookings</p>
-            <h1 className="text-2xl font-semibold">Run your league from your phone.</h1>
-            <p className="max-w-md text-md text-fg-2">
-              Tables, brackets and scores your whole WhatsApp group can follow. Free, no app to install, light on data.
-            </p>
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-              <ButtonLink href="/competitions/new" size="lg">
-                <Plus size={18} strokeWidth={1.5} aria-hidden /> Create a competition
-              </ButtonLink>
+      <main id="main">
+        <section className="lp-hero" aria-labelledby="hero-title">
+          <div className="container">
+            <div className="copy">
+              <h1 id="hero-title">Run your league from your phone</h1>
+              <p className="lead">Fixtures, tables, live scores and court bookings for sport in Zambia.</p>
+              <div className="actions">
+                <SignedOut><Link href="/register" className="btn btn--primary">Create a free account</Link></SignedOut>
+                <SignedIn><Link href="/competitions/new" className="btn btn--primary">Create a competition</Link></SignedIn>
+                <JoinCodeForm classes={{ form: 'lp-join', input: 'lp-join-input', button: 'btn btn--secondary' }} submitLabel="Join" />
+                <small>Free. Nothing to install.</small>
+              </div>
             </div>
-            <JoinCodeForm />
-            <p className="text-xs text-fg-3">No sign-up needed to start. Takes under a minute.</p>
+            <HairlineBooking className="lp-board" />
           </div>
+        </section>
 
-          <figure aria-label="Example league table" className="overflow-hidden rounded-md border border-border-strong bg-bg">
-            <figcaption className="flex h-9 items-center justify-between border-b border-border bg-surface px-3 text-xs">
-              <span className="font-medium text-fg">Sunday 5-a-side</span>
-              <span className="inline-flex items-center gap-1.5 text-live"><span className="h-1.5 w-1.5 animate-pulse-dot rounded-full bg-live" aria-hidden />Live</span>
-            </figcaption>
-            <table className="w-full text-sm">
+        <section className="lp-section" aria-labelledby="sheet-title">
+          <div className="container lp-split">
+            <div className="copy">
+              <h2 id="sheet-title">The table keeps itself</h2>
+              <p className="lead">Paste your teams. Amangalo draws the fixtures, counts the points and settles each result once both sides confirm it.</p>
+              <p>League, knockout, double elimination or leaderboard.</p>
+              <Link href="/competitions/new" className="btn btn--secondary">Start a competition</Link>
+            </div>
+            <table className="lp-sheet">
+              <caption>A sample league. Yours fills in as results come in.</caption>
               <thead>
-                <tr className="border-b border-border text-2xs uppercase text-fg-3">
-                  <th scope="col" className="h-7 w-8 px-3 text-left font-medium">#</th>
-                  <th scope="col" className="px-2 text-left font-medium">Team</th>
-                  <th scope="col" className="px-2 text-right font-medium">P</th>
-                  <th scope="col" className="px-2 text-right font-medium">GD</th>
-                  <th scope="col" className="px-3 text-right font-medium">Pts</th>
-                </tr>
+                <tr><th scope="col" className="pos">Pos</th><th scope="col">Team</th><th scope="col">P</th><th scope="col">GD</th><th scope="col">Pts</th></tr>
               </thead>
               <tbody>
-                {DEMO.map((r) => (
-                  <tr key={r.name} className={r.rank === 3 ? 'border-b border-border bg-accent-soft last:border-0' : 'border-b border-border last:border-0'}>
-                    <td className="h-9 px-3 text-fg-3" style={r.rank === 3 ? { boxShadow: 'inset 2px 0 var(--accent)' } : undefined}>{r.rank}</td>
-                    <th scope="row" className="truncate px-2 text-left font-medium">{r.name}{r.rank === 3 ? <span className="font-normal text-fg-3"> (you)</span> : null}</th>
-                    <td className="px-2 text-right text-fg-2">{r.played}</td>
-                    <td className="px-2 text-right text-fg-2">{r.gd > 0 ? `+${r.gd}` : r.gd}</td>
-                    <td className="px-3 text-right font-semibold">{r.points}</td>
+                {SAMPLE_TABLE.map((r, i) => (
+                  <tr key={r.team} className={r.team === FOLLOWED ? 'you' : undefined}>
+                    <td className="pos">{i + 1}</td>
+                    <th scope="row">{r.team}</th>
+                    <td>{r.played}</td>
+                    <td>{r.gd > 0 ? `+${r.gd}` : r.gd}</td>
+                    <td className="pts">{r.points}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
-            <p className="border-t border-border px-3 py-2 text-xs text-fg-2">You’re 3 pts behind 2nd.</p>
-          </figure>
-        </div>
-      </section>
-
-      <section className="mt-8">
-        <SectionTitle>Four ways to compete</SectionTitle>
-        <ul className="-mx-4 grid border-y border-border sm:grid-cols-2 lg:mx-0 lg:rounded-md lg:border">
-          {FORMATS.map((f) => (
-            <li key={f} className="border-b border-border last:border-0 sm:odd:border-r sm:[&:nth-last-child(-n+2)]:border-b-0">
-              <Link href={`/competitions/new?format=${f}`} className="flex h-full items-start gap-3 px-4 py-3 hover:bg-hover">
-                <span className="mt-0.5 text-fg-3"><FormatIcon format={f} /></span>
-                <span>
-                  <span className="block font-medium">{FORMAT_LABEL[f]}</span>
-                  <span className="block text-sm text-fg-2">{FORMAT_DESCRIPTION[f]}</span>
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      {recent.length ? (
-        <section className="mt-8">
-          <SectionTitle action={<Link href="/competitions" className="text-xs text-fg-2 hover:text-fg">Browse all</Link>}>
-            {live.length ? 'Live and running' : 'Running now'}
-          </SectionTitle>
-          <CompetitionRows items={recent} />
+          </div>
         </section>
-      ) : null}
-    </>
+
+        <section className="lp-section" aria-labelledby="matchday-title">
+          <div className="container">
+            <div className="lp-head"><h2 id="matchday-title">On match day</h2></div>
+            <ul className="lp-rows">
+              {MOMENTS.map((m) => (
+                <li key={m.title}><h3>{m.title}</h3><p>{m.body}</p></li>
+              ))}
+            </ul>
+          </div>
+        </section>
+
+        <section className="lp-section" aria-labelledby="courts-title">
+          <div className="container lp-split lp-split--wide">
+            <figure className="lp-capture">
+              <Image src="/landing/free-slots.webp" width={720} height={1100} sizes="(max-width: 960px) 100vw, 360px" alt="A venue’s booking page in Amangalo: tomorrow’s free slots for two futsal courts and a basketball court, priced K250 to K300." />
+              <figcaption>A venue’s booking page, as players see it.</figcaption>
+            </figure>
+            <div className="copy">
+              <h2 id="courts-title">Book a court near you</h2>
+              <p className="lead">See free slots and prices live, then pay the deposit by MTN, Airtel or Zamtel.</p>
+              <Link href="/venues" className="btn btn--secondary">Find a court</Link>
+            </div>
+          </div>
+        </section>
+
+        <section className="lp-section" aria-labelledby="venue-title">
+          <div className="container">
+            <div className="lp-head">
+              <h2 id="venue-title">Run your venue from one desk</h2>
+                          </div>
+            <ol className="lp-stages">
+              <li><h3>List your venue</h3><p>Courts, prices and hours, in a minute.</p></li>
+              <li><h3>Take requests</h3><p>Accept before the hold runs out.</p></li>
+              <li><h3>Get paid</h3><p>Deposits go to your own mobile-money account.</p></li>
+            </ol>
+            <Link href="/venues/new" className="btn btn--secondary">List your venue</Link>
+          </div>
+        </section>
+
+        {live.length ? (
+          <section className="lp-section" aria-labelledby="live-title">
+            <div className="container">
+              <div className="lp-head"><h2 id="live-title">Playing now</h2></div>
+              <ul className="lp-index">
+                {live.map((c) => (
+                  <li key={c.id}>
+                    <Link href={`/competitions/${c.slug}`}>
+                      <span className="name">{c.name}</span>
+                      <span className="meta num">{c.liveCount === 1 ? '1 match live' : `${c.liveCount} matches live`}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </section>
+        ) : null}
+
+        <section className="lp-section" aria-labelledby="faq-title">
+          <div className="container lp-faq">
+            <h2 id="faq-title">Before you start</h2>
+            <dl>
+              {QUESTIONS.map((x) => (
+                <div key={x.q}><dt>{x.q}</dt><dd>{x.a}</dd></div>
+              ))}
+            </dl>
+          </div>
+        </section>
+
+        <section className="lp-section lp-close" aria-labelledby="close-title">
+          <div className="container">
+            <h2 id="close-title">Your league, on every phone</h2>
+            <SignedOut><Link href="/register" className="btn btn--primary">Create a free account</Link></SignedOut>
+            <SignedIn><Link href="/dashboard" className="btn btn--primary">Go to your competitions</Link></SignedIn>
+          </div>
+        </section>
+      </main>
+
+      <footer className="lp-foot">
+        <div className="container">
+          <div className="sign">
+            <Wordmark />
+            <p className="meta">Made in Zambia, for Sunday leagues and weeknight five-a-side.</p>
+          </div>
+          <ul aria-label="Footer">
+            <li><Link href="/competitions">Competitions</Link></li>
+            <li><Link href="/venues">Venues</Link></li>
+            <li><Link href="/venues/new">List your venue</Link></li>
+            <SignedOut><li><Link href="/login">Sign in</Link></li></SignedOut>
+          </ul>
+        </div>
+      </footer>
+    </div>
   );
 }

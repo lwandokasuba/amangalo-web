@@ -1,23 +1,18 @@
 import Link from 'next/link';
 import { Plus } from 'lucide-react';
 import { ButtonLink } from '@/components/ui/button';
-import { Logo } from '@/components/ui/icons';
-import { ClientChrome } from './ClientChrome';
+import { Wordmark } from '@/components/brand/Wordmark';
 import { FollowingNav, PrimaryNav, TabBar } from './Nav';
 import { AccountLink } from './AccountLink';
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <>
-      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-elevated focus:px-3 focus:py-2">
-        Skip to content
-      </a>
-      <div className="lg:flex">
+      <div data-shell className="lg:flex">
         <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-border bg-surface lg:flex">
-          <div className="flex h-11 items-center gap-2 px-4">
-            <Link href="/" className="flex items-center gap-2 rounded font-semibold">
-              <Logo />
-              <span>Amangalo</span>
+          <div className="flex h-11 items-center px-4">
+            <Link href="/" className="rounded">
+              <Wordmark />
             </Link>
           </div>
           <div className="px-3 pb-2">
@@ -35,9 +30,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         <div className="min-w-0 flex-1">
           <header className="sticky top-0 z-30 flex h-12 items-center justify-between gap-2 border-b border-border bg-bg/95 px-4 backdrop-blur lg:hidden">
-            <Link href="/" className="flex items-center gap-2 font-semibold">
-              <Logo />
-              <span>Amangalo</span>
+            <Link href="/">
+              <Wordmark />
             </Link>
             <ButtonLink href="/competitions/new" size="sm" aria-label="Create a competition">
               <Plus size={16} strokeWidth={1.5} aria-hidden /> Create
@@ -49,7 +43,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </div>
       <TabBar />
-      <ClientChrome />
     </>
   );
 }

@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from 'next';
-import { Inter } from 'next/font/google';
-import { AppShell } from '@/components/shell/AppShell';
+import { Inter, Saira_Condensed } from 'next/font/google';
+import { ClientChrome } from '@/components/shell/ClientChrome';
 import './globals.css';
 
 const inter = Inter({
@@ -9,6 +9,9 @@ const inter = Inter({
   preload: false, // never spend a phone's data on the font before content
   variable: '--font-inter',
 });
+
+/** The landing page's display face (one weight). Declared here so its variable reaches :root, where landing.css reads it. */
+const saira = Saira_Condensed({ subsets: ['latin'], weight: '800', display: 'swap', preload: false, variable: '--font-saira' });
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000'),
@@ -35,12 +38,16 @@ const bootScript = `(function(){try{var d=document.documentElement,t=localStorag
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" data-theme="dark" className={inter.variable} suppressHydrationWarning>
+    <html lang="en" data-theme="dark" className={`${inter.variable} ${saira.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: bootScript }} />
       </head>
       <body>
-        <AppShell>{children}</AppShell>
+        <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-elevated focus:px-3 focus:py-2">
+          Skip to content
+        </a>
+        {children}
+        <ClientChrome />
       </body>
     </html>
   );
