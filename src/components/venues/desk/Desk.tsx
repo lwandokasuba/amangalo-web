@@ -111,8 +111,8 @@ export function Desk({ venue, today, dates, welcome }: { venue: DeskVenue; today
 
       {data?.requests.length ? (
         <section aria-label="Requests" className="rounded-md border border-accent/50">
-          <h2 className="flex h-9 items-center justify-between border-b border-border bg-accent-soft px-3 text-2xs font-medium uppercase text-fg-2">
-            <span>Requests ({data.requests.length})</span><span className="normal-case tracking-normal">Accept before the hold runs out</span>
+          <h2 className="flex h-9 items-center justify-between border-b border-border bg-accent-soft px-3 text-sm">
+            <span className="font-semibold">Requests ({data.requests.length})</span><span className="text-xs text-fg-2">Accept before the hold runs out</span>
           </h2>
           <ul>
             {data.requests.map((r) => <RequestRow key={r.id} r={r} venue={venue} now={now} onOpen={() => setOpen({ kind: 'booking', id: r.id })} onDone={load} />)}
@@ -136,6 +136,12 @@ export function Desk({ venue, today, dates, welcome }: { venue: DeskVenue; today
         <div className="space-y-2">{[0, 1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-12" />)}</div>
       ) : (
         <>
+          {bookedSlots === 0 ? (
+            <EmptyState title={`Nothing booked ${date === today ? 'today' : `on ${fmtDate(date, { weekday: 'long' })}`} yet`}>
+              Tap a free slot below to add a walk-in or phone booking. Players can ask for a slot at{' '}
+              <Link href={`/v/${venue.code}`} className="font-mono underline underline-offset-4">/v/{venue.code}</Link>.
+            </EmptyState>
+          ) : null}
           {courts.length > 1 ? (
             <div className="scrollbar-none -mx-4 flex gap-1.5 overflow-x-auto px-4 md:hidden" role="tablist" aria-label="Court">
               {courts.map((c) => (
@@ -149,7 +155,7 @@ export function Desk({ venue, today, dates, welcome }: { venue: DeskVenue; today
           <div className="grid gap-3 md:grid-cols-[repeat(auto-fit,minmax(180px,1fr))]">
             {courts.map((c) => (
               <section key={c.id} aria-label={c.name} className={cn(c.id !== court && 'hidden md:block')}>
-                <h3 className="mb-2 hidden text-2xs font-medium uppercase text-fg-3 md:block">{c.name}</h3>
+                <h3 className="mb-2 hidden text-sm font-semibold md:block">{c.name}</h3>
                 <Timeline
                   key={`${c.id}-${date}`}
                   venue={venue}
@@ -187,7 +193,7 @@ export function Desk({ venue, today, dates, welcome }: { venue: DeskVenue; today
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="px-2 py-2">
-      <p className="text-2xs uppercase text-fg-3">{label}</p>
+      <p className="text-xs text-fg-3">{label}</p>
       <p className="text-md font-semibold tnum">{value}</p>
     </div>
   );

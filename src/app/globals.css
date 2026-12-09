@@ -118,9 +118,6 @@
   .scrollbar-none::-webkit-scrollbar {
     display: none;
   }
-  .hero-wash {
-    background: radial-gradient(60% 80% at 20% 0%, rgba(229, 165, 10, 0.06), transparent 70%);
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

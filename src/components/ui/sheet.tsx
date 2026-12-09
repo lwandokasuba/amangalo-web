@@ -5,9 +5,9 @@ import { X } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 
-/** Bottom sheet on phones, right-hand panel (or centred dialog) on desktop. */
+/** Bottom sheet on phones; a centred dialog on desktop (or a right-hand panel with side="right"). */
 export function Sheet({
-  open, onOpenChange, title, description, children, side = 'right', footer,
+  open, onOpenChange, title, description, children, side = 'center', footer, wide,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -16,6 +16,8 @@ export function Sheet({
   children: ReactNode;
   side?: 'right' | 'center';
   footer?: ReactNode;
+  /** A wider desktop dialog, for forms with side-by-side fields. */
+  wide?: boolean;
 }) {
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
@@ -27,7 +29,7 @@ export function Sheet({
             'inset-x-0 bottom-0 animate-sheet-up rounded-t-lg border-t',
             side === 'right'
               ? 'md:inset-y-0 md:left-auto md:right-0 md:max-h-none md:w-[400px] md:rounded-none md:border-l md:border-t-0'
-              : 'md:inset-auto md:left-1/2 md:top-1/2 md:w-[480px] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-lg md:border',
+              : cn('md:inset-auto md:left-1/2 md:top-1/2 md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-lg md:border', wide ? 'md:w-[560px]' : 'md:w-[480px]'),
           )}
         >
           <div className="mx-auto mt-2 h-1 w-10 rounded-full bg-border-strong md:hidden" aria-hidden />

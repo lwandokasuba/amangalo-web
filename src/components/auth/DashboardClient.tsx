@@ -55,20 +55,24 @@ export function DashboardClient() {
     api<Data>('/api/me/dashboard').then(setData).catch((err) => setError(err instanceof ApiError ? err.message : 'Could not load.'));
   }, [user]);
 
-  const header = (
-    <div className="mb-4 flex items-center justify-between">
-      <h1 className="text-xl font-semibold">Yours</h1>
-      <ButtonLink href="/competitions/new" size="sm">Create</ButtonLink>
-    </div>
-  );
+  // Create already sits in the top bar (phone) and the sidebar (desktop); a third button here only repeats it.
+  const header = <h1 className="mb-4 text-xl font-semibold">Yours</h1>;
 
   if (status === 'unknown' || (user && !data && !error)) {
     return <div>{header}<div className="space-y-2"><Skeleton className="h-12" /><Skeleton className="h-12" /><Skeleton className="h-12" /></div></div>;
   }
 
   const empty = (
-    <EmptyState title="You haven’t created anything yet." action={<ButtonLink href="/competitions/new">Create a competition</ButtonLink>}>
-      Pick a template to start in under a minute:
+    <EmptyState
+      title="Nothing here yet"
+      action={(
+        <span className="flex flex-wrap gap-2">
+          <ButtonLink href="/competitions/new" size="sm">Create a competition</ButtonLink>
+          <ButtonLink href="/j" size="sm" variant="secondary">Join with a code</ButtonLink>
+        </span>
+      )}
+    >
+      Competitions you run or play in, and courts you book, show up here. Start from a template:
       <span className="mt-3 flex flex-wrap gap-1.5">
         {TEMPLATES.slice(0, 4).map((t) => (
           <Link key={t.id} href={`/competitions/new?template=${t.id}`} className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border-strong px-3 text-xs text-fg-2 hover:text-fg">
