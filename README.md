@@ -116,7 +116,7 @@ See `.env.example`.
    - Enable **Authentication** providers: Anonymous, Google, Email/Password. Add your domain to the authorised domains.
    - Create the **Realtime Database** (default instance) and **Firestore** (native mode).
 2. Deploy rules and indexes: `npx firebase-tools deploy --only firestore,database`. This also runs automatically on merge via `.github/workflows/firebase-rules-merge.yml`.
-3. Create an App Hosting backend connected to this repository. `apphosting.yaml` configures it; add the `firebase-api-key` and `cron-secret` secrets with `firebase apphosting:secrets:set`.
+3. Create an App Hosting backend connected to this repository. `apphosting.yaml` configures it; add the `firebase-api-key`, `cron-secret` and `payment-credentials-key` secrets with `firebase apphosting:secrets:set`, then `firebase apphosting:secrets:grantaccess` for the backend. Set `NEXT_PUBLIC_SITE_URL` in `apphosting.yaml` to the backend's URL (or your custom domain).
 4. Create a daily Cloud Scheduler job:
    `GET https://<your-domain>/api/cron/auto-accept` with header `Authorization: Bearer <CRON_SECRET>`.
    It accepts reported results whose 24 h confirmation window has passed. Pages also do this lazily when viewed.
