@@ -2,6 +2,7 @@ import 'server-only';
 import { NextResponse } from 'next/server';
 import { ZodError, type z, type ZodTypeAny } from 'zod';
 import { ResultError } from '@/lib/formats/match';
+import { SITE_URL } from '@/lib/site';
 
 export class HttpError extends Error {
   constructor(public status: number, message: string) {
@@ -51,7 +52,7 @@ export const ok = (data: unknown = { ok: true }, init?: ResponseInit) => NextRes
 
 /** Public origin for links sent to providers/customers. */
 export function originOf(req: Request): string {
-  if (process.env.NEXT_PUBLIC_SITE_URL) return process.env.NEXT_PUBLIC_SITE_URL.replace(/\/$/, '');
+  if (process.env.NEXT_PUBLIC_SITE_URL) return SITE_URL;
   const h = req.headers;
   const host = h.get('x-forwarded-host') ?? h.get('host') ?? 'localhost:3000';
   const proto = h.get('x-forwarded-proto') ?? (host.startsWith('localhost') || host.startsWith('127.') ? 'http' : 'https');

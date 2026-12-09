@@ -2,25 +2,23 @@ import type { Competition, Match } from './models';
 import { FORMAT_LABEL } from './models';
 import { photoUrl } from './venues/photos';
 import { priceRange } from './venues/pricing';
+import { fmtMinutes } from './venues/time';
 import type { Venue } from './venues/types';
-import { SPORT_LABEL } from './venues/types';
-import { absoluteUrl, SITE_NAME, SITE_URL } from './site';
+import { isListedVenue, SPORT_LABEL } from './venues/types';
+import { absoluteUrl, iconUrl, SITE_NAME, SITE_URL } from './site';
 
-// schema.org JSON-LD builders. Only public items get structured data; callers skip unlisted ones.
+// schema.org JSON-LD builders. Each returns null for items the app doesn't list publicly.
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
-/** Venue-local minutes since midnight → "HH:MM" (a close past midnight wraps, which schema.org reads as the next day). */
-const hhmm = (mins: number) => {
-  const m = mins >= 1440 && mins % 1440 === 0 ? 1439 : mins % 1440;
-  return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
-};
+/** "HH:MM"; a close past midnight wraps, which schema.org reads as the next day, and midnight itself is 23:59. */
+const hhmm = (mins: number) => (mins > 0 && mins % 1440 === 0 ? '23:59' : fmtMinutes(mins));
 
 export function organizationJsonLd() {
   return {
     '@context': 'https://schema.org',
     '@graph': [
-      { '@type': 'Organization', '@id': `${SITE_URL}/#org`, name: SITE_NAME, url: SITE_URL, logo: absoluteUrl('/icons/512?v=2'), areaServed: { '@type': 'Country', name: 'Zambia' } },
+      { '@type': 'Organization', '@id': `${SITE_URL}/#org`, name: SITE_NAME, url: SITE_URL, logo: absoluteUrl(iconUrl(512)), areaServed: { '@type': 'Country', name: 'Zambia' } },
       {
         '@type': 'WebSite',
         '@id': `${SITE_URL}/#site`,
@@ -35,6 +33,7 @@ export function organizationJsonLd() {
 }
 
 export function venueJsonLd(v: Venue) {
+  if (!isListedVenue(v)) return null;
   const cover = v.photos?.[0];
   return {
     '@context': 'https://schema.org',
@@ -61,18 +60,21 @@ export function venueJsonLd(v: Venue) {
  * no honest start date, so this returns null rather than invent one.
  */
 export function competitionJsonLd(c: Competition, matches: Pick<Match, 'scheduledAt'>[]) {
-  const times = matches.map((m) => m.scheduledAt).filter((t): t is number => t != null).sort((a, b) => a - b);
+  if (c.visibility !== 'public') return null;
+  const times = matches.map((m) => m.scheduledAt).filter((t): t is number => t != null);
   if (!times.length) return null;
-  const end = c.summary?.finishedAt ?? times[times.length - 1];
+  const start = Math.min(...times);
+  const end = c.summary?.finishedAt ?? Math.max(...times);
   return {
     '@context': 'https://schema.org',
     '@type': 'SportsEvent',
     name: c.name,
     description: c.description || `${FORMAT_LABEL[c.format]} with ${c.participantCount} ${c.participantCount === 1 ? 'player' : 'players'}.`,
     url: absoluteUrl(`/competitions/${c.slug}`),
-    startDate: new Date(times[0]).toISOString(),
-    endDate: new Date(Math.max(end, times[0])).toISOString(),
-    eventStatus: 'https://schema.org/EventScheduled',
+    startDate: new Date(start).toISOString(),
+    endDate: new Date(Math.max(end, start)).toISOString(),
+    // schema.org has no "completed" status; a past endDate says it.
+    eventStatus: c.status === 'completed' ? undefined : 'https://schema.org/EventScheduled',
     eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
     location: c.venueSlug
       ? { '@type': 'SportsActivityLocation', name: c.venueName ?? undefined, url: absoluteUrl(`/venues/${c.venueSlug}`), address: { '@type': 'PostalAddress', addressCountry: 'ZM' } }

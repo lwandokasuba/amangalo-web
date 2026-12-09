@@ -1,7 +1,4 @@
-import { LOGO_SVG } from './logoSvg';
-
-/** The logo as a data URI, for <img> inside ImageResponse. */
-export const LOGO_SRC = `data:image/svg+xml;base64,${Buffer.from(LOGO_SVG).toString('base64')}`;
+import { LOGO_SRC } from './logoSvg';
 
 /**
  * The logo on the dark brand square, for ImageResponse (app icons). Full-bleed: iOS and Android round or

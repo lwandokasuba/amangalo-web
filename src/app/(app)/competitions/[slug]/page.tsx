@@ -16,8 +16,11 @@ import { SegmentedLinks, TabLinks } from '@/components/ui/segmented';
 import { FormatIcon } from '@/components/ui/icons';
 import { EmptyState, SectionTitle } from '@/components/ui/notice';
 import { CompetitionStatusPill } from '@/components/ui/status';
+import { JsonLd } from '@/components/seo/JsonLd';
 import { bracketChampion, describeSource, upcoming } from '@/lib/formats';
 import { FORMAT_LABEL } from '@/lib/models';
+import { competitionJsonLd } from '@/lib/seo';
+import { OG_BASE } from '@/lib/site';
 import { loadCompetitionPage, participantMap } from '@/server/pages';
 import { organizerInfo, shareInfo } from '@/server/view';
 import { matchHref } from '@/components/competition/FixtureList';
@@ -36,7 +39,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title: c.name,
     description,
     robots: c.visibility === 'unlisted' ? { index: false } : undefined,
-    openGraph: { title: c.name, description, type: 'website', siteName: 'Amangalo', locale: 'en_ZM', url: './' },
+    openGraph: { ...OG_BASE, title: c.name, description },
     twitter: { card: 'summary_large_image', title: c.name, description },
   };
 }
@@ -79,6 +82,7 @@ export default async function CompetitionPage({ params, searchParams }: Props) {
 
   return (
     <div data-rendered-at={c.updatedAt}>
+      <JsonLd data={competitionJsonLd(c, matches)} />
       <header className="mb-4 space-y-3">
         <div className="flex items-center gap-2 text-xs text-fg-3">
           <Link href="/competitions" className="hover:text-fg">Competitions</Link>

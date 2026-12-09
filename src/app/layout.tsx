@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { Inter, Saira_Condensed } from 'next/font/google';
 import { ClientChrome } from '@/components/shell/ClientChrome';
-import { SITE_NAME, SITE_URL } from '@/lib/site';
+import { OG_BASE, SITE_NAME, SITE_URL } from '@/lib/site';
 import './globals.css';
 
 const inter = Inter({
@@ -21,7 +21,7 @@ export const metadata: Metadata = {
   applicationName: SITE_NAME,
   // Each page's own path, without query strings (filters and search results canonicalise to the list).
   alternates: { canonical: './' },
-  openGraph: { siteName: SITE_NAME, locale: 'en_ZM', type: 'website', url: './' },
+  openGraph: OG_BASE,
   twitter: { card: 'summary_large_image' },
   manifest: '/manifest.webmanifest',
   appleWebApp: { capable: true, title: 'Amangalo', statusBarStyle: 'black-translucent' },

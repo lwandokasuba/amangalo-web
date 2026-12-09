@@ -1,5 +1,5 @@
 import { ImageResponse } from 'next/og';
-import { LOGO_SRC } from '@/components/brand/LogoTile';
+import { LOGO_SRC } from '@/components/brand/logoSvg';
 import { FORMAT_LABEL } from '@/lib/models';
 import { upcoming } from '@/lib/formats';
 import { loadCompetitionPage } from '@/server/pages';

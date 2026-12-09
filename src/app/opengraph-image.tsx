@@ -1,5 +1,5 @@
 import { ImageResponse } from 'next/og';
-import { LOGO_SRC } from '@/components/brand/LogoTile';
+import { LOGO_SRC } from '@/components/brand/logoSvg';
 
 export const size = { width: 1200, height: 630 };
 export const contentType = 'image/png';

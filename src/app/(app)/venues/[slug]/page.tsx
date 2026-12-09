@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Trophy } from 'lucide-react';
+import { JsonLd } from '@/components/seo/JsonLd';
 import { StaffLink } from '@/components/venues/StaffLink';
 import { HERO_VARIANTS, VenueHero, type HeroVariant } from '@/components/venues/VenueHero';
 import { VenueBooking } from '@/components/venues/VenueBooking';
@@ -11,6 +12,8 @@ import { FORMAT_LABEL } from '@/lib/models';
 import { upcomingDates, venueSlots } from '@/lib/venues/availability';
 import { photoUrl } from '@/lib/venues/photos';
 import { waLink } from '@/lib/venues/messages';
+import { venueJsonLd } from '@/lib/seo';
+import { OG_BASE } from '@/lib/site';
 import { priceRange } from '@/lib/venues/pricing';
 import { fmtMinutes, todayIn, WEEKDAYS } from '@/lib/venues/time';
 import { SPORT_LABEL } from '@/lib/venues/types';
@@ -34,7 +37,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title: v.name,
     description,
-    openGraph: { title: v.name, description, siteName: 'Amangalo', locale: 'en_ZM', type: 'website', url: './', images },
+    openGraph: { ...OG_BASE, title: v.name, description, images },
     robots: v.visibility === 'unlisted' ? { index: false } : undefined,
   };
 }
@@ -58,6 +61,7 @@ export default async function VenuePage({ params, searchParams }: Props) {
 
   return (
     <div className="space-y-6">
+      <JsonLd data={venueJsonLd(venue)} />
       <VenueHero
         venue={venue}
         variant={((HERO_VARIANTS as readonly string[]).includes(searchParams.hero ?? '') ? searchParams.hero : 'auto') as HeroVariant}
