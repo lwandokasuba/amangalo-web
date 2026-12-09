@@ -6,7 +6,7 @@ import { Minus, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Field, Input } from '@/components/ui/field';
 import { Notice } from '@/components/ui/notice';
-import { Sheet } from '@/components/ui/sheet';
+import { RouteForm } from '@/components/ui/route-form';
 import { api, ApiError, track } from '@/lib/client/api';
 import { cn } from '@/lib/cn';
 import { SPORT_LABEL, type Sport } from '@/lib/venues/types';
@@ -22,19 +22,14 @@ const SPORT_CHOICES: Sport[] = ['futsal', 'football', 'basketball', 'netball', '
 const TITLE = 'List your venue';
 const LEDE = 'Show your free slots, take requests and stop double bookings. Free.';
 
-/** Opened from inside the app: the same form as a dialog over the page you were on. */
-export function NewVenueDialog() {
-  const router = useRouter();
-  const [open, setOpen] = useState(true);
-  return (
-    <Sheet wide open={open} onOpenChange={(v) => { if (!v) { setOpen(false); router.back(); } }} title={TITLE} description={LEDE}>
-      <NewVenueForm inDialog />
-    </Sheet>
-  );
+/** Opened from inside the app: a page on desktop, a sheet over the page you were on elsewhere. */
+export function NewVenueRouteForm() {
+  return <RouteForm title={TITLE} description={LEDE}><NewVenueForm embedded /></RouteForm>;
 }
 
 /** One screen, sensible defaults: a venue in under a minute. Everything else lives in Manage. */
-export function NewVenueForm({ inDialog = false }: { inDialog?: boolean }) {
+/** `embedded`: the title comes from the page or sheet around it. */
+export function NewVenueForm({ embedded = false }: { embedded?: boolean }) {
   const router = useRouter();
   const [name, setName] = useState('');
   const [area, setArea] = useState('');
@@ -71,8 +66,8 @@ export function NewVenueForm({ inDialog = false }: { inDialog?: boolean }) {
   };
 
   return (
-    <form onSubmit={submit} className={cn('space-y-5', !inDialog && 'mx-auto max-w-[560px]')}>
-      {inDialog ? null : (
+    <form onSubmit={submit} className={cn('space-y-5', !embedded && 'mx-auto max-w-[560px]')}>
+      {embedded ? null : (
         <div>
           <h1 className="text-xl font-semibold">{TITLE}</h1>
           <p className="mt-1 text-sm text-fg-2">{LEDE}</p>
@@ -115,8 +110,8 @@ export function NewVenueForm({ inDialog = false }: { inDialog?: boolean }) {
       </fieldset>
       <Field label="WhatsApp number for bookings" htmlFor="vp" hint="Players use it to reach you. You can change it later."><Input id="vp" type="tel" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="097…" /></Field>
       {error ? <Notice tone="error">{error}</Notice> : null}
-      {/* In the dialog the button stays in reach while the form scrolls. */}
-      <div className={cn('space-y-2', inDialog && 'sticky -bottom-4 -mx-4 border-t border-border bg-elevated px-4 pb-4 pt-3')}>
+      {/* In the phone sheet the button stays in reach while the form scrolls. */}
+      <div className={cn('space-y-2', embedded && 'sticky -bottom-4 -mx-4 border-t border-border bg-elevated px-4 pb-4 pt-3 lg:static lg:mx-0 lg:border-0 lg:bg-transparent lg:p-0')}>
         <Button type="submit" size="lg" className="w-full" loading={busy}>Create venue</Button>
         <p className="text-xs text-fg-3">Peak prices, deposits, mobile-money payments and staff can be set up next.</p>
       </div>
