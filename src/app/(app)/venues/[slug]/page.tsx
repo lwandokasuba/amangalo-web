@@ -9,6 +9,7 @@ import { SectionTitle } from '@/components/ui/notice';
 import { Pill } from '@/components/ui/status';
 import { FORMAT_LABEL } from '@/lib/models';
 import { upcomingDates, venueSlots } from '@/lib/venues/availability';
+import { photoUrl } from '@/lib/venues/photos';
 import { waLink } from '@/lib/venues/messages';
 import { priceRange } from '@/lib/venues/pricing';
 import { fmtMinutes, todayIn, WEEKDAYS } from '@/lib/venues/time';
@@ -27,7 +28,15 @@ async function load(slug: string) {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const v = await load(params.slug);
   const description = `${v.sports.map((s) => SPORT_LABEL[s]).join(', ')} in ${v.area || v.city}. ${priceRange(v)}. See free slots and request a booking.`;
-  return { title: v.name, description, openGraph: { title: v.name, description }, robots: v.visibility === 'unlisted' ? { index: false } : undefined };
+  const cover = v.photos?.[0];
+  // Setting openGraph here drops the inherited site-wide image, so name it when there's no photo.
+  const images = [cover ? { url: photoUrl(v.id, cover, 'lg'), alt: v.name } : '/opengraph-image'];
+  return {
+    title: v.name,
+    description,
+    openGraph: { title: v.name, description, siteName: 'Amangalo', locale: 'en_ZM', type: 'website', url: './', images },
+    robots: v.visibility === 'unlisted' ? { index: false } : undefined,
+  };
 }
 
 export default async function VenuePage({ params, searchParams }: Props) {

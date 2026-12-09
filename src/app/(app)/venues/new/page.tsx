@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { NewVenueForm } from '@/components/venues/NewVenueForm';
 
-export const metadata: Metadata = { title: 'List your venue' };
+export const metadata: Metadata = { title: 'List your venue', robots: { index: false } };
 
 export default function NewVenuePage() {
   return <NewVenueForm />;

@@ -1,5 +1,5 @@
 /* Amangalo service worker: offline shell + last 10 competitions, network-first for pages. */
-const VERSION = 'v3';
+const VERSION = 'v4';
 const SHELL = `ama-shell-${VERSION}`;
 const PAGES = `ama-pages-${VERSION}`;
 const STATIC = `ama-static-${VERSION}`;

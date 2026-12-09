@@ -1,4 +1,5 @@
 import { ImageResponse } from 'next/og';
+import { LOGO_SRC } from '@/components/brand/LogoTile';
 import { FORMAT_LABEL } from '@/lib/models';
 import { upcoming } from '@/lib/formats';
 import { loadCompetitionPage } from '@/server/pages';
@@ -28,8 +29,9 @@ export default async function OgImage({ params }: { params: { slug: string } }) 
     (
       <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', background: '#0b0b0c', color: '#f4f4f5', padding: 64, fontFamily: 'sans-serif' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 16, color: '#a1a1aa', fontSize: 28 }}>
-          <div style={{ width: 40, height: 40, borderRadius: 10, background: '#e5a50a' }} />
-          <span>{`Amangalo · ${FORMAT_LABEL[c.format]} · ${c.participantCount} players`}</span>
+          {/* eslint-disable-next-line @next/next/no-img-element, jsx-a11y/alt-text -- ImageResponse renders plain <img> */}
+          <img src={LOGO_SRC} width={136} height={40} />
+          <span>{`${FORMAT_LABEL[c.format]} · ${c.participantCount} players`}</span>
         </div>
         <div style={{ display: 'flex', fontSize: 64, fontWeight: 700, marginTop: 28, lineHeight: 1.1, letterSpacing: -1.5 }}>{c.name.slice(0, 48)}</div>
         {c.summary?.championName ? (

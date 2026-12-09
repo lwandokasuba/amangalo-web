@@ -4,7 +4,9 @@ import Link from 'next/link';
 import { SignedIn, SignedOut } from '@/components/auth/SignedIn';
 import { Wordmark } from '@/components/brand/Wordmark';
 import { JoinCodeForm } from '@/components/home/JoinCodeForm';
+import { JsonLd } from '@/components/seo/JsonLd';
 import { HairlineBooking } from '@/components/landing/HairlineBooking';
+import { organizationJsonLd } from '@/lib/seo';
 import { listPublicCompetitions } from '@/server/repo';
 import '@/components/landing/hairline-kernel.css';
 import '@/components/landing/landing.css';
@@ -54,6 +56,7 @@ export default async function LandingPage() {
 
   return (
     <div className="lp">
+      <JsonLd data={organizationJsonLd()} />
       <header className="lp-nav">
         <nav aria-label="Main" className="container">
           <Link href="/" className="home" aria-label="Amangalo home"><Wordmark /></Link>

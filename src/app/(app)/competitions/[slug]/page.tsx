@@ -36,7 +36,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title: c.name,
     description,
     robots: c.visibility === 'unlisted' ? { index: false } : undefined,
-    openGraph: { title: c.name, description, type: 'website', siteName: 'Amangalo' },
+    openGraph: { title: c.name, description, type: 'website', siteName: 'Amangalo', locale: 'en_ZM', url: './' },
     twitter: { card: 'summary_large_image', title: c.name, description },
   };
 }

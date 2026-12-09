@@ -5,7 +5,7 @@ import { ShareButton } from '@/components/competition/ShareSheet';
 import { loadCompetitionPage } from '@/server/pages';
 import { shareInfo } from '@/server/view';
 
-export const metadata: Metadata = { title: 'Share' };
+export const metadata: Metadata = { title: 'Share', robots: { index: false } };
 
 /** Shareable route that opens the share sheet straight away. */
 export default async function SharePage({ params }: { params: { slug: string } }) {
