@@ -136,7 +136,7 @@ export function MatchPanel({ data, onDone }: { data: MatchSheetData; onDone: () 
         setInfo(err.message);
         if (close) setTimeout(onDone, 1200);
       } else {
-        setError(err instanceof ApiError ? err.message : 'Something went wrong. Try again.');
+        setError(err instanceof ApiError ? err.message : 'That didn’t go through. Check your connection and try again.');
       }
     } finally {
       setBusy(null);

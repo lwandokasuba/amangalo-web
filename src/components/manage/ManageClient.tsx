@@ -32,7 +32,7 @@ function useAction() {
       router.refresh();
       return r;
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Something went wrong. Try again.');
+      setError(err instanceof ApiError ? err.message : 'That didn’t go through. Check your connection and try again.');
       return undefined;
     } finally {
       setBusy(null);
@@ -91,20 +91,20 @@ export function ManageClient({ competition: c, participants, counts, share, open
           <Tabs.Trigger value="admins" className={tab}>Organizers</Tabs.Trigger>
         </Tabs.List>
 
-        <Tabs.Content value="attention" className="pt-4 outline-none">
+        <Tabs.Content value="attention" className="pt-4">
           {attention ?? <EmptyState title="All clear.">No disputes or results waiting. Upcoming matches show here.</EmptyState>}
           <p className="mt-3 text-xs text-fg-3">Tap a match to enter or confirm its result. Press E on a selected row on desktop.</p>
         </Tabs.Content>
-        <Tabs.Content value="participants" className="pt-4 outline-none">
+        <Tabs.Content value="participants" className="pt-4">
           <ParticipantsPanel c={c} participants={participants} />
         </Tabs.Content>
-        <Tabs.Content value="venue" className="pt-4 outline-none">
+        <Tabs.Content value="venue" className="pt-4">
           <VenueScheduler competitionId={c.id} venueId={c.venueId ?? null} venueName={c.venueName ?? null} started={c.status === 'active'} />
         </Tabs.Content>
-        <Tabs.Content value="settings" className="pt-4 outline-none">
+        <Tabs.Content value="settings" className="pt-4">
           <SettingsPanel c={c} owner={owner} />
         </Tabs.Content>
-        <Tabs.Content value="admins" className="pt-4 outline-none">
+        <Tabs.Content value="admins" className="pt-4">
           <AdminsPanel c={c} owner={owner} myUid={user!.uid} />
         </Tabs.Content>
       </Tabs.Root>

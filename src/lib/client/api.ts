@@ -59,7 +59,7 @@ export async function api<T = { ok: true }>(path: string, opts: Options = {}): P
     throw new ApiError(0, 'No connection. Check your data and try again.');
   }
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new ApiError(res.status, (data as { error?: string }).error ?? 'Something went wrong.');
+  if (!res.ok) throw new ApiError(res.status, (data as { error?: string }).error ?? `That didn’t go through (error ${res.status}). Try again in a minute.`);
   return data as T;
 }
 

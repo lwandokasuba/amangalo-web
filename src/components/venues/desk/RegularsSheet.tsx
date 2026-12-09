@@ -103,7 +103,7 @@ function SeriesDetail({ venue, sid, onBack, onClose, onChanged, onOpenSession }:
       await load();
       onChanged();
     } catch (err) {
-      setMsg({ tone: 'error', text: err instanceof ApiError ? err.message : 'Something went wrong.' });
+      setMsg({ tone: 'error', text: err instanceof ApiError ? err.message : 'That didn’t go through. Check your connection and try again.' });
     } finally {
       setBusy(false);
     }

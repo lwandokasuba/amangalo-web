@@ -56,7 +56,7 @@ export default function BookingSheet({ venue, booking: b, role, dayBookings, onC
       if (opts.close !== false) onDone();
     } catch (err) {
       if (err instanceof QueuedError) { setError(err.message); return; }
-      setError(err instanceof ApiError ? err.message : 'Something went wrong.');
+      setError(err instanceof ApiError ? err.message : 'That didn’t go through. Check your connection and try again.');
     } finally {
       setBusy(null);
     }

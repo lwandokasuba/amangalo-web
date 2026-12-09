@@ -235,7 +235,7 @@ function ChangeBooking({ data, token, onDone }: { data: Data; token: string; onD
     try {
       return await api<Record<string, unknown>>(`/api/bookings/${encodeURIComponent(token)}/${path}`, { body });
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Something went wrong.');
+      setError(err instanceof ApiError ? err.message : 'That didn’t go through. Check your connection and try again.');
       return null;
     } finally {
       setBusy(false);
@@ -300,7 +300,7 @@ function SwapOfferCard({ offer: o, token, mine, onDone }: { offer: SwapSlot; tok
       track(accept ? 'swap_accepted' : 'swap_declined');
       onDone();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Something went wrong.');
+      setError(err instanceof ApiError ? err.message : 'That didn’t go through. Check your connection and try again.');
     } finally {
       setBusy(null);
     }

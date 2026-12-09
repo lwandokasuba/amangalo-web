@@ -43,7 +43,7 @@ export function handler<A extends unknown[]>(fn: (...args: A) => Promise<Respons
         );
       }
       console.error(err);
-      return NextResponse.json({ error: 'Something went wrong. Please try again.' }, { status: 500 });
+      return NextResponse.json({ error: 'That didn’t go through because of a problem on our side. Try again in a minute.' }, { status: 500 });
     }
   };
 }
