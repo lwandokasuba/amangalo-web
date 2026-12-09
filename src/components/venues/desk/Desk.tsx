@@ -13,7 +13,7 @@ import { liveIntervals } from '@/lib/venues/intervals';
 import { formatKwacha, rateAt } from '@/lib/venues/pricing';
 import { fmtDate, fmtMinutes, fmtRange, localToUtc } from '@/lib/venues/time';
 import { hoursFor } from '@/lib/venues/availability';
-import type { Interval } from '@/lib/venues/types';
+import { FREED_STATUSES, type Interval } from '@/lib/venues/types';
 import { DateStrip } from '../DateStrip';
 import { VenueThumb } from '../VenueHero';
 import { useVenueLive } from '../useVenueLive';
@@ -32,9 +32,6 @@ type Open =
   | { kind: 'series' }
   | { kind: 'regulars'; seriesId: string | null }
   | null;
-
-/** Statuses that leave the slot free again. */
-const DEAD: string[] = ['cancelled', 'expired', 'declined'];
 
 export function Desk({ venue, today, dates, welcome }: { venue: DeskVenue; today: string; dates: string[]; welcome: boolean }) {
   const { status, user } = useRequiredSession();
@@ -139,7 +136,7 @@ export function Desk({ venue, today, dates, welcome }: { venue: DeskVenue; today
         <div className="space-y-2">{[0, 1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-12" />)}</div>
       ) : (
         <>
-          {!data.requests.length && data.bookings.every((b) => DEAD.includes(b.status)) ? (
+          {!data.requests.length && data.bookings.every((b) => FREED_STATUSES.includes(b.status)) ? (
             date < today ? (
               <EmptyState title={`Nothing was booked on ${fmtDate(date, { weekday: 'long' })}`}>Pick another day above to see its bookings.</EmptyState>
             ) : (

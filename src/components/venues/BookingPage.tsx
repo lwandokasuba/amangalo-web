@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Field, Input } from '@/components/ui/field';
 import { Notice, Skeleton } from '@/components/ui/notice';
 import { Pill } from '@/components/ui/status';
-import { api, ApiError, track } from '@/lib/client/api';
+import { api, ApiError, track, errorMessage } from '@/lib/client/api';
 import { idToken } from '@/lib/client/session';
 import { cn } from '@/lib/cn';
 import { guessNetwork, requestText, teamShareText, waLink } from '@/lib/venues/messages';
@@ -235,7 +235,7 @@ function ChangeBooking({ data, token, onDone }: { data: Data; token: string; onD
     try {
       return await api<Record<string, unknown>>(`/api/bookings/${encodeURIComponent(token)}/${path}`, { body });
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'That didn’t go through. Check your connection and try again.');
+      setError(errorMessage(err));
       return null;
     } finally {
       setBusy(false);
@@ -300,7 +300,7 @@ function SwapOfferCard({ offer: o, token, mine, onDone }: { offer: SwapSlot; tok
       track(accept ? 'swap_accepted' : 'swap_declined');
       onDone();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'That didn’t go through. Check your connection and try again.');
+      setError(errorMessage(err));
     } finally {
       setBusy(null);
     }

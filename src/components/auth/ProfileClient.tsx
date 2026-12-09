@@ -26,7 +26,7 @@ function DevicePrefs() {
   const toggleLite = (v: boolean) => { setLite(v); store.set(KEYS.lite, v); applyLite(v); track('lite_toggle', { on: v }); };
   return (
     <section className="space-y-3">
-      <h2 className="text-sm font-semibold text-fg">This device</h2>
+      <h2 className="section-title">This device</h2>
       <div role="radiogroup" aria-label="Theme" className="inline-flex rounded border border-border-strong p-0.5">
         {(['system', 'light', 'dark'] as ThemePref[]).map((t) => (
           <button key={t} type="button" role="radio" aria-checked={theme === t} onClick={() => pickTheme(t)} className={cn('h-10 rounded-sm px-3 text-sm capitalize text-fg-2 lg:h-7', theme === t && 'bg-hover font-medium text-fg')}>

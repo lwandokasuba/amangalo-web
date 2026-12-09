@@ -5,7 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { WifiOff } from 'lucide-react';
 import { flushOutbox, outboxSize } from '@/lib/client/api';
-import { useOnline } from '@/lib/client/hooks';
+import { useMediaQuery, useOnline } from '@/lib/client/hooks';
 
 const CommandMenu = dynamic(() => import('./CommandMenu'), { ssr: false });
 
@@ -15,17 +15,12 @@ export function ClientChrome() {
   const router = useRouter();
   const pathname = usePathname();
   const [queued, setQueued] = useState(0);
-  const [desktop, setDesktop] = useState(false);
+  const desktop = useMediaQuery('(min-width: 1024px) and (pointer: fine)');
 
   useEffect(() => {
     if (process.env.NODE_ENV === 'production' && 'serviceWorker' in navigator) {
       navigator.serviceWorker.register('/sw.js').catch(() => undefined);
     }
-    const mq = window.matchMedia('(min-width: 1024px) and (pointer: fine)');
-    setDesktop(mq.matches);
-    const onChange = () => setDesktop(mq.matches);
-    mq.addEventListener('change', onChange);
-    return () => mq.removeEventListener('change', onChange);
   }, []);
 
   useEffect(() => {

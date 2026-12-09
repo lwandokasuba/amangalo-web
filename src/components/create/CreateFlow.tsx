@@ -8,6 +8,7 @@ import { Field, Input, Select, Textarea } from '@/components/ui/field';
 import { FormatIcon, TemplateIcon } from '@/components/ui/icons';
 import { Notice } from '@/components/ui/notice';
 import { RouteForm } from '@/components/ui/route-form';
+import { SHEET_STICKY_FOOTER } from '@/components/ui/sheet';
 import { Switch } from '@/components/ui/switch';
 import { api, ApiError, track } from '@/lib/client/api';
 import { KEYS, store } from '@/lib/client/storage';
@@ -131,7 +132,7 @@ export function CreateFlow({ initialFormat, initialTemplate, venueId, inSheet = 
       {draft.step === 1 ? (
         <div className="space-y-6">
           <section>
-            <h2 className="text-sm font-semibold text-fg mb-2">Templates</h2>
+            <h2 className="section-title mb-2">Templates</h2>
             <div className="grid grid-cols-2 gap-2">
               {TEMPLATES.map((t) => (
                 <button
@@ -148,7 +149,7 @@ export function CreateFlow({ initialFormat, initialTemplate, venueId, inSheet = 
             </div>
           </section>
           <section>
-            <h2 className="text-sm font-semibold text-fg mb-2">Or start from a format</h2>
+            <h2 className="section-title mb-2">Or start from a format</h2>
             <ul className="-mx-4 border-y border-border lg:mx-0 lg:rounded-md lg:border">
               {FORMATS.map((f) => (
                 <li key={f}>
@@ -261,7 +262,7 @@ export function CreateFlow({ initialFormat, initialTemplate, venueId, inSheet = 
             hint={draft.openJoin ? 'You’ll start the competition when everyone is in.' : 'Fixtures are generated as soon as you create it.'}
           />
           {error ? <Notice tone="error">{error}</Notice> : null}
-          <div className={cn('sticky', inSheet ? '-bottom-4 -mx-4 border-t border-border bg-elevated px-4 pb-4 pt-3' : 'bottom-[calc(64px+env(safe-area-inset-bottom))] bg-bg py-2 lg:bottom-0')}>
+          <div className={inSheet ? SHEET_STICKY_FOOTER : 'sticky bottom-[calc(64px+env(safe-area-inset-bottom))] bg-bg py-2 lg:bottom-0'}>
             <Button size="lg" className="w-full" onClick={create} loading={busy}>
               {draft.openJoin ? 'Create and share link' : 'Create'}
             </Button>

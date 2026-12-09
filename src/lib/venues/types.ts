@@ -126,6 +126,8 @@ export type BookingStatus =
   | 'declined';
 
 export const ACTIVE_STATUSES: BookingStatus[] = ['pending', 'awaiting_payment', 'confirmed'];
+/** Bookings that gave their slot back. */
+export const FREED_STATUSES: BookingStatus[] = ['cancelled', 'expired', 'declined'];
 
 export type PaymentMethod = 'cash' | 'mtn' | 'airtel' | 'zamtel' | 'bank' | 'online' | 'other';
 

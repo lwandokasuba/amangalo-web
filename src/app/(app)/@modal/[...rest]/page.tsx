@@ -1,4 +1,2 @@
-/** Closes an open dialog when you navigate to any other page. */
-export default function NoModal() {
-  return null;
-}
+// Any other route: no modal over it.
+export { default } from '../default';

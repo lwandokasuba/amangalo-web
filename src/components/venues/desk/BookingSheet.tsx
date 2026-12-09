@@ -7,7 +7,7 @@ import { Field, Input, Select } from '@/components/ui/field';
 import { Notice } from '@/components/ui/notice';
 import { Pill } from '@/components/ui/status';
 import { Sheet } from '@/components/ui/sheet';
-import { api, ApiError, QueuedError } from '@/lib/client/api';
+import { api, ApiError, QueuedError, errorMessage } from '@/lib/client/api';
 import { cancelText, confirmationText, guessNetwork, reminderText, waLink } from '@/lib/venues/messages';
 import { formatKwacha } from '@/lib/venues/pricing';
 import { addDays, fmtDate, fmtRange, todayIn } from '@/lib/venues/time';
@@ -56,7 +56,7 @@ export default function BookingSheet({ venue, booking: b, role, dayBookings, onC
       if (opts.close !== false) onDone();
     } catch (err) {
       if (err instanceof QueuedError) { setError(err.message); return; }
-      setError(err instanceof ApiError ? err.message : 'That didn’t go through. Check your connection and try again.');
+      setError(errorMessage(err));
     } finally {
       setBusy(null);
     }
@@ -97,7 +97,7 @@ export default function BookingSheet({ venue, booking: b, role, dayBookings, onC
 
         {b.payments.length ? (
           <section>
-            <h3 className="text-sm font-semibold text-fg mb-1">Payments</h3>
+            <h3 className="section-title mb-1">Payments</h3>
             <ul className="divide-y divide-border rounded-md border border-border text-xs">
               {b.payments.map((p) => (
                 <li key={p.id} className="flex items-center justify-between gap-2 px-3 py-2">

@@ -47,7 +47,7 @@ export function MatchBox({ m, slug, people, all, champion }: { m: Match; slug: s
       aria-label={`${m.label}: ${m.homeId ? people[m.homeId]?.name : describeSource(m.homeFrom, all)} versus ${m.awayId ? people[m.awayId]?.name : describeSource(m.awayFrom, all)}`}
       className={cn(
         'block w-full overflow-hidden rounded border border-border bg-bg text-base outline-none transition-colors hover:border-border-strong focus-visible:border-accent lg:text-sm',
-        isChampionBox && 'border-accent shadow-glow',
+        isChampionBox && 'border-accent',
         m.status === 'bye' && 'opacity-60',
         (m.status === 'reported' || m.status === 'disputed') && 'border-dashed',
       )}
@@ -99,7 +99,7 @@ function Columns({ columns, slug, people, all, champion, connectors }: {
               aria-label={col.title}
               className="w-[88%] shrink-0 snap-start scroll-mt-16 pr-3 lg:w-48 lg:pr-0"
             >
-              <h3 className="text-sm font-semibold text-fg mb-2">{col.title}</h3>
+              <h3 className="section-title mb-2">{col.title}</h3>
               <ol className="flex flex-col gap-2 lg:h-[calc(100%-24px)] lg:justify-around lg:gap-0">
                 {pairs.map((pair) => (
                   <li key={pair[0].id} className={cn('relative flex flex-col gap-2 lg:flex-1 lg:justify-around lg:gap-3 lg:py-1.5')}>
@@ -137,7 +137,7 @@ export function SingleElimBracket({ matches, slug, people, champion }: { matches
       <Columns columns={columns} slug={slug} people={people} all={matches} champion={champion} connectors />
       {third ? (
         <section aria-label="Third place" className="max-w-xs">
-          <h3 className="text-sm font-semibold text-fg mb-2">Third place</h3>
+          <h3 className="section-title mb-2">Third place</h3>
           <MatchBox m={third} slug={slug} people={people} all={matches} champion={null} />
         </section>
       ) : null}

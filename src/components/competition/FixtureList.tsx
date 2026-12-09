@@ -80,7 +80,7 @@ export function FixtureList({ matches, slug, people, filter }: {
         const done = list.filter((m) => m.status === 'confirmed' || m.status === 'bye').length;
         return (
           <section key={label} aria-label={label}>
-            <h3 className="text-sm font-semibold text-fg sticky top-12 z-10 flex h-8 items-center justify-between border-b border-border bg-surface px-4 lg:top-0 lg:px-2">
+            <h3 className="section-title sticky top-12 z-10 flex h-8 items-center justify-between border-b border-border bg-surface px-4 lg:top-0 lg:px-2">
               <span>{label}</span>
               <span className="tnum">{done}/{list.length}</span>
             </h3>

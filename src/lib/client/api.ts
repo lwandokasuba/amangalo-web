@@ -10,6 +10,11 @@ export class ApiError extends Error {
   }
 }
 
+/** What to show for a failed call: the server's reason, or a plain fallback for a dropped connection. */
+export function errorMessage(err: unknown): string {
+  return err instanceof ApiError ? err.message : 'That didn’t go through. Check your connection and try again.';
+}
+
 /** Thrown when a write was saved to the outbox to send once back online. */
 export class QueuedError extends Error {
   constructor() {

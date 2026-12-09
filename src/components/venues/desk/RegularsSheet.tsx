@@ -7,7 +7,7 @@ import { Field, Input, Select } from '@/components/ui/field';
 import { EmptyState, Notice, Skeleton } from '@/components/ui/notice';
 import { Pill } from '@/components/ui/status';
 import { Sheet } from '@/components/ui/sheet';
-import { api, ApiError, track } from '@/lib/client/api';
+import { api, ApiError, track, errorMessage } from '@/lib/client/api';
 import { cn } from '@/lib/cn';
 import { hoursFor } from '@/lib/venues/availability';
 import { formatKwacha } from '@/lib/venues/pricing';
@@ -103,7 +103,7 @@ function SeriesDetail({ venue, sid, onBack, onClose, onChanged, onOpenSession }:
       await load();
       onChanged();
     } catch (err) {
-      setMsg({ tone: 'error', text: err instanceof ApiError ? err.message : 'That didn’t go through. Check your connection and try again.' });
+      setMsg({ tone: 'error', text: errorMessage(err) });
     } finally {
       setBusy(false);
     }
@@ -156,7 +156,7 @@ function SeriesDetail({ venue, sid, onBack, onClose, onChanged, onOpenSession }:
         {msg ? <Notice tone={msg.tone}>{msg.text}</Notice> : null}
 
         <section>
-          <h3 className="text-sm font-semibold text-fg mb-1">Sessions</h3>
+          <h3 className="section-title mb-1">Sessions</h3>
           <ul className="max-h-80 divide-y divide-border overflow-y-auto rounded-md border border-border text-sm">
             {d.sessions.filter((b) => ACTIVE.includes(b.status) || b.status === 'completed' || b.status === 'no_show').map((b) => {
               const st = STATUS_TEXT[b.status];

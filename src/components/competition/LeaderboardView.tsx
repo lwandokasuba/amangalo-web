@@ -11,7 +11,7 @@ const RANK_TINT: Record<number, string> = {
 export function LeaderboardView({ rows, label, aggregate }: { rows: LeaderRow[]; label: string; aggregate: 'best' | 'total' }) {
   return (
     <div>
-      <h2 className="text-sm font-semibold text-fg mb-2">
+      <h2 className="section-title mb-2">
         Leaderboard · {aggregate === 'total' ? `Total ${label.toLowerCase()}` : `Best ${label.toLowerCase()}`}
       </h2>
       <ol className="-mx-4 border-y border-border lg:mx-0 lg:rounded-md lg:border">
@@ -32,7 +32,7 @@ export function RecentScores({ scores, names }: { scores: ScoreEntry[]; names: R
   if (!scores.length) return null;
   return (
     <section className="mt-6">
-      <h2 className="text-sm font-semibold text-fg mb-2">Recent entries</h2>
+      <h2 className="section-title mb-2">Recent entries</h2>
       <ul className="-mx-4 border-y border-border lg:mx-0 lg:rounded-md lg:border">
         {scores.slice(0, 15).map((s) => (
           <li key={s.id} className="flex min-h-11 items-center gap-3 border-b border-border px-4 text-sm last:border-0 lg:min-h-9 lg:px-3">

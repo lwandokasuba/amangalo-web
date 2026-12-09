@@ -35,7 +35,7 @@ export function StandingsTable({ rows, full, fullHref, compactHref, matchesHref 
   return (
     <div>
       <div className="mb-2 flex items-center justify-between">
-        <h2 className="text-sm font-semibold text-fg">Table (log)</h2>
+        <h2 className="section-title">Table (log)</h2>
         <Link href={full ? compactHref : fullHref} scroll={false} className="text-xs text-fg-2 underline-offset-4 hover:text-fg hover:underline">
           {full ? 'Compact table' : 'Full table'}
         </Link>

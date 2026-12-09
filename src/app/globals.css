@@ -120,6 +120,13 @@
   }
 }
 
+@layer components {
+  /* Section headings: sentence case, no tracked capitals (SectionTitle uses it too). */
+  .section-title {
+    @apply text-sm font-semibold text-fg;
+  }
+}
+
 /* A form opened in place (RouteForm, page mode) replaces the page it was opened from. */
 #main:has(> [data-intercepted]) > :not([data-intercepted]) {
   display: none;

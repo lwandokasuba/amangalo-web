@@ -63,13 +63,12 @@ async function exportDump() {
   }
   for (const uid of uids) await walk(db.collection('users').doc(uid).collection('follows'), docs);
   const rtdb = {};
-  for (const [root, ids] of [['competitionAdmins', compIds], ['live', compIds], ['venueLive', venueIds]]) {
-    rtdb[root] = {};
-    for (const id of ids) {
-      const value = (await getDatabase().ref(`${root}/${id}`).get()).val();
-      if (value != null) rtdb[root][id] = value;
-    }
-  }
+  const pairs = [['competitionAdmins', compIds], ['live', compIds], ['venueLive', venueIds]].flatMap(([root, ids]) => ids.map((id) => [root, id]));
+  const values = await Promise.all(pairs.map(([root, id]) => getDatabase().ref(`${root}/${id}`).get().then((snap) => snap.val())));
+  pairs.forEach(([root, id], i) => {
+    rtdb[root] ??= {};
+    if (values[i] != null) rtdb[root][id] = values[i];
+  });
   writeFileSync(DUMP, JSON.stringify({ uids, docs, rtdb }));
   console.log(`Exported ${Object.keys(docs).length} documents to demo-data.json`);
 }
@@ -149,16 +148,18 @@ async function remove() {
   for (const user of await db.collection('users').listDocuments()) {
     for (const id of compIds) refs.set(`${user.path}/follows/${id}`, user.collection('follows').doc(id));
   }
-  for (const ref of refs.values()) await ref.delete();
+  // Most follow refs don't exist; one BulkWriter sends the deletes in parallel batches.
+  const writer = db.bulkWriter();
+  for (const ref of refs.values()) void writer.delete(ref);
+  await writer.close();
 
   // Each competition and venue goes with everything under it.
-  for (const id of compIds) await db.recursiveDelete(db.collection('competitions').doc(id));
-  for (const id of venueIds) {
-    await db.recursiveDelete(db.collection('venues').doc(id));
-    await db.collection('venueSecrets').doc(id).delete();
-  }
-  for (const id of compIds) for (const root of ['competitionAdmins', 'live', 'presence']) await rtdb.ref(`${root}/${id}`).remove();
-  for (const id of venueIds) await rtdb.ref(`venueLive/${id}`).remove();
+  await Promise.all([
+    ...compIds.map((id) => db.recursiveDelete(db.collection('competitions').doc(id))),
+    ...venueIds.flatMap((id) => [db.recursiveDelete(db.collection('venues').doc(id)), db.collection('venueSecrets').doc(id).delete()]),
+    ...compIds.flatMap((id) => ['competitionAdmins', 'live', 'presence'].map((root) => rtdb.ref(`${root}/${id}`).remove())),
+    ...venueIds.map((id) => rtdb.ref(`venueLive/${id}`).remove()),
+  ]);
 
   unlinkSync(MANIFEST);
   console.log(`Removed ${compIds.length} competitions, ${venueIds.length} venues and their lookups from ${manifest.projectId}.`);

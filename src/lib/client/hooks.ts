@@ -56,3 +56,16 @@ export function useOnline() {
   }, []);
   return online;
 }
+
+/** Whether a CSS media query matches; null during server render and hydration. */
+export function useMediaQuery(query: string): boolean | null {
+  return useSyncExternalStore(
+    (onChange) => {
+      const mq = window.matchMedia(query);
+      mq.addEventListener('change', onChange);
+      return () => mq.removeEventListener('change', onChange);
+    },
+    () => window.matchMedia(query).matches,
+    () => null,
+  );
+}

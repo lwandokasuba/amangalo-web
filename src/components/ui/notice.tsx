@@ -63,7 +63,7 @@ export function Skeleton({ className }: { className?: string }) {
 export function SectionTitle({ children, action, id }: { children: ReactNode; action?: ReactNode; id?: string }) {
   return (
     <div className="mb-2 flex items-center justify-between gap-2">
-      <h2 id={id} className="text-sm font-semibold text-fg">{children}</h2>
+      <h2 id={id} className="section-title">{children}</h2>
       {action}
     </div>
   );
