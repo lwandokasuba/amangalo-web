@@ -8,7 +8,7 @@ import { formatKwacha } from '@/lib/venues/pricing';
 import { fmtMinutes } from '@/lib/venues/time';
 import type { SlotCell, Sport } from '@/lib/venues/types';
 import { SPORT_LABEL } from '@/lib/venues/types';
-import { Skeleton } from '@/components/ui/notice';
+import { EmptyState, Skeleton } from '@/components/ui/notice';
 import { useVenueLive } from './useVenueLive';
 
 export interface CourtSlots { courtId: string; name: string; sport: Sport; lit?: boolean; surface?: string; slots: SlotCell[] }
@@ -57,7 +57,7 @@ export function SlotPicker({ courts, selection, onTap, loading }: {
   const sports = [...new Set(courts.map((c) => c.sport))];
   const shown = sport === 'all' ? courts : courts.filter((c) => c.sport === sport);
   if (!shown.length || shown.every((c) => !c.slots.length)) {
-    return <p className="rounded-md border border-dashed border-border-strong p-6 text-sm text-fg-2">Closed that day. Try another day.</p>;
+    return <EmptyState title="Closed that day">No courts open on this date. Pick another day above.</EmptyState>;
   }
   const { past, groups } = buildRows(shown);
   const single = shown.length === 1;

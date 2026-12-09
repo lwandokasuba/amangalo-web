@@ -3,7 +3,7 @@
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Ban, CalendarRange, Check, ExternalLink, Repeat, Settings2, Trophy, X } from 'lucide-react';
+import { Ban, Check, ExternalLink, Repeat, Settings2, Trophy, X } from 'lucide-react';
 import { Button, ButtonLink } from '@/components/ui/button';
 import { EmptyState, Notice, Skeleton } from '@/components/ui/notice';
 import { api, ApiError } from '@/lib/client/api';
@@ -291,7 +291,10 @@ function Timeline({ venue, date, courtId, intervals, bookings, now, onFree, onBo
           style={{ minHeight: span * 48 - 4 }}
           className={cn(
             'flex w-full flex-col items-start justify-center rounded border px-3 py-1.5 text-left text-sm',
-            hit.k === 'booking' && 'border-border-strong bg-surface',
+            // Same key as the venue pitch: booked is solid, free is dashed, waiting on a deposit is hatched.
+            hit.k === 'booking' && (b?.status === 'awaiting_payment'
+              ? 'border-border-strong bg-[repeating-linear-gradient(135deg,var(--surface)_0_6px,var(--hover)_6px_12px)]'
+              : 'border-border-strong bg-surface'),
             hit.k === 'hold' && 'border-dashed border-accent/70 bg-[repeating-linear-gradient(135deg,transparent_0_6px,var(--accent-soft)_6px_12px)]',
             hit.k === 'block' && 'border-border bg-hover text-fg-2',
             hit.k === 'fixture' && 'cursor-default border-info/50 bg-info/10',
@@ -388,5 +391,5 @@ function Timeline({ venue, date, courtId, intervals, bookings, now, onFree, onBo
       <span className="tnum">{freeTotal} free {freeTotal === 1 ? 'slot' : 'slots'} left</span>
     </p>,
   );
-  return <div className="space-y-1">{rows.length ? rows : <p className="text-sm text-fg-3"><CalendarRange size={14} className="inline" /> No slots.</p>}</div>;
+  return <div className="space-y-1">{rows.length ? rows : <EmptyState title="Closed that day">No court is open on this date, so there is nothing to book. Opening hours are in Manage.</EmptyState>}</div>;
 }
