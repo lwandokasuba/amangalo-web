@@ -1,9 +1,9 @@
 import type { Metadata } from 'next';
-import { Saira_Condensed } from 'next/font/google';
 import Link from 'next/link';
 import { SignedIn, SignedOut } from '@/components/auth/SignedIn';
 import { Wordmark } from '@/components/brand/Wordmark';
 import { HairlineBooking } from '@/components/landing/HairlineBooking';
+import { ClientChrome } from '@/components/shell/ClientChrome';
 import { listPublicCompetitions } from '@/server/repo';
 import '@/components/landing/hairline-kernel.css';
 import '@/components/landing/landing.css';
@@ -14,8 +14,6 @@ export const metadata: Metadata = {
   title: { absolute: 'Amangalo · Leagues, live scores and court bookings in Zambia' },
   description: 'Run your league from your phone: fixtures, tables, live scores and court bookings for Zambian sport. Free, and nothing to install.',
 };
-
-const saira = Saira_Condensed({ subsets: ['latin'], weight: '800', display: 'swap', preload: false, variable: '--font-saira' });
 
 /** A sample table, so a visitor sees what their league will look like. Fictional teams; labelled as a sample. */
 const SAMPLE_TABLE = [
@@ -54,7 +52,7 @@ export default async function LandingPage() {
   const live = await onNow();
 
   return (
-    <div className={`lp ${saira.variable}`}>
+    <div className="lp">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-elevated focus:px-3 focus:py-2">
         Skip to content
       </a>
@@ -63,9 +61,9 @@ export default async function LandingPage() {
           <Link href="/" className="home" aria-label="Amangalo home"><Wordmark /></Link>
           <ul>
             <li><Link href="/competitions">Browse</Link></li>
-            <li><Link href="/venues">Venues</Link></li>
+            <li className="wide"><Link href="/venues">Venues</Link></li>
+            <li className="wide"><Link href="/dashboard">Yours</Link></li>
             <SignedOut><li><Link href="/login">Sign in</Link></li></SignedOut>
-            <SignedIn><li><Link href="/dashboard">Yours</Link></li></SignedIn>
           </ul>
           <SignedOut><Link href="/register" className="btn btn--primary btn--small">Start free</Link></SignedOut>
           <SignedIn><Link href="/competitions/new" className="btn btn--primary btn--small">Create</Link></SignedIn>
@@ -213,6 +211,7 @@ export default async function LandingPage() {
           </ul>
         </div>
       </footer>
+      <ClientChrome />
     </div>
   );
 }

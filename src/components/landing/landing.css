@@ -78,7 +78,7 @@ html:has(.lp) { scrollbar-color: var(--color-muted) var(--color-paper); }
 .lp-nav ul { display: flex; gap: var(--space-lg); margin: 0; padding: 0; list-style: none; }
 .lp-nav ul a { display: inline-flex; min-height: 44px; align-items: center; font-size: var(--text-sm); font-weight: 500; text-decoration: none; color: var(--color-ink-2); }
 .lp-nav ul a:hover { color: var(--color-ink); }
-@media (max-width: 40rem) { .lp-nav ul { display: none; } }
+@media (max-width: 40rem) { .lp-nav .container { gap: var(--space-md); } .lp-nav ul { gap: var(--space-md); } .lp-nav .wide { display: none; } }
 
 /* Hero: Stage, head on five columns, the board on seven. */
 .lp-hero { padding-block: var(--space-2xl) var(--space-3xl); }

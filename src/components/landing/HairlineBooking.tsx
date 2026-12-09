@@ -70,7 +70,7 @@ export function HairlineBooking({ className }: { className?: string }) {
         aria-label="A booking board: three courts, each with a row of hour slots. Point at a slot to lift it."
         dangerouslySetInnerHTML={{ __html: BOOKING_REST_SVG }}
       />
-      <figcaption aria-live="polite">{label === 'rest' ? 'Point at a slot' : label}</figcaption>
+      <figcaption>{label === 'rest' ? 'Point at a slot' : label}</figcaption>
     </figure>
   );
 }

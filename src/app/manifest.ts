@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: 'Amangalo',
     short_name: 'Amangalo',
     description: 'Leagues and court bookings: tables, brackets and scores your whole group can follow, and free slots at venues near you.',
-    start_url: '/?source=pwa',
+    start_url: '/dashboard?source=pwa',
     display: 'standalone',
     background_color: '#0b0b0c',
     theme_color: '#0b0b0c',

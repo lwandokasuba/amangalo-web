@@ -3,19 +3,17 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { Compass, Home, LayoutList, MapPin, UserRound } from 'lucide-react';
+import { Compass, LayoutList, MapPin, UserRound } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { getFollows, type LocalFollow } from '@/lib/client/storage';
 
 const ITEMS = [
-  { href: '/', label: 'Home', icon: Home, key: 'h' },
   { href: '/competitions', label: 'Browse', icon: Compass, key: 'b' },
   { href: '/venues', label: 'Venues', icon: MapPin, key: 'v' },
   { href: '/dashboard', label: 'Yours', icon: LayoutList, key: 'y' },
 ];
 
 function isActive(pathname: string, href: string) {
-  if (href === '/') return pathname === '/';
   if (href === '/competitions') return pathname === '/competitions';
   if (href === '/venues') return pathname.startsWith('/venues') || pathname.startsWith('/v/') || pathname.startsWith('/b/');
   return pathname.startsWith(href);
@@ -91,7 +89,7 @@ export function TabBar() {
   return (
     <nav
       aria-label="Main"
-      className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-border bg-bg/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
+      className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-border bg-bg/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
     >
       {items.map(({ href, label, icon: Icon }) => {
         const active = href === '/profile' ? pathname.startsWith('/profile') || pathname === '/login' || pathname === '/register' : isActive(pathname, href);
