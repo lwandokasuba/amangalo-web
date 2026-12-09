@@ -168,7 +168,7 @@ function ParticipantsPanel({ c, participants }: { c: Comp; participants: Partici
 
       {pending.length ? (
         <section>
-          <h2 className="mb-2 text-2xs font-medium uppercase text-fg-3">Waiting for approval</h2>
+          <h2 className="text-sm font-semibold text-fg mb-2">Waiting for approval</h2>
           <ul className="-mx-4 border-y border-border lg:mx-0 lg:rounded-md lg:border">
             {pending.map((p) => (
               <li key={p.id} className="flex min-h-12 items-center gap-2 border-b border-border px-4 last:border-0 lg:px-3">
@@ -182,7 +182,7 @@ function ParticipantsPanel({ c, participants }: { c: Comp; participants: Partici
       ) : null}
 
       <section>
-        <h2 className="mb-2 text-2xs font-medium uppercase text-fg-3">{c.status === 'draft' && c.format !== 'leaderboard' ? 'Seeding: top seeds get byes and meet late' : 'Participants'}</h2>
+        <h2 className="text-sm font-semibold text-fg mb-2">{c.status === 'draft' && c.format !== 'leaderboard' ? 'Seeding: top seeds get byes and meet late' : 'Participants'}</h2>
         {active.length ? (
           <ul className="-mx-4 border-y border-border lg:mx-0 lg:rounded-md lg:border">
             {active.map((p, i) => (

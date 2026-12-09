@@ -114,7 +114,7 @@ export default async function CompetitionPage({ params, searchParams }: Props) {
         <div className="mb-4 flex items-center gap-3 rounded-md border border-accent/60 p-4 shadow-glow">
           <Trophy size={20} strokeWidth={1.5} className="text-accent" aria-hidden />
           <div>
-            <p className="text-2xs font-medium uppercase text-fg-3">Champion</p>
+            <p className="text-xs font-medium text-fg-3">Champion</p>
             <p className="text-lg font-semibold">{c.summary.championName}</p>
           </div>
         </div>

@@ -107,7 +107,7 @@ export function SlotPicker({ courts, selection, onTap, loading }: {
                 {single ? <span className="text-fg-2 tnum">{fmtMinutes(s.start)}</span> : null}
                 <span className={cn('flex flex-col leading-tight', single && 'items-end')}>
                   <span className={cn('tnum', peak ? 'font-semibold' : 'font-medium')}>{formatKwacha(s.price)}</span>
-                  {peak ? <span className="text-[10px] font-medium uppercase tracking-wide text-accent-text">Peak</span> : null}
+                  {peak ? <span className="text-[10px] font-medium text-accent-text">Peak</span> : null}
                 </span>
               </>
             ) : !joinUp ? (
@@ -162,7 +162,7 @@ export function SlotPicker({ courts, selection, onTap, loading }: {
             const free = g.starts.reduce((n, t) => n + shown.filter((c) => cellOf(c, t)?.state === 'free').length, 0);
             return [
               <div key={`h-${g.period}`} className="contents">
-                <div className="col-span-full mt-2 flex h-7 items-end justify-between border-b border-border pb-1 text-2xs font-medium uppercase text-fg-3">
+                <div className="col-span-full mt-2 flex h-7 items-end justify-between border-b border-border pb-1 text-xs font-medium text-fg-3">
                   <span>{PERIOD_LABEL[g.period]}</span>
                   <span className="normal-case tracking-normal tnum">{free ? `${free} free` : 'Full'}</span>
                 </div>

@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Field, Input, Select, Textarea } from '@/components/ui/field';
 import { FormatIcon, TemplateIcon } from '@/components/ui/icons';
 import { Notice } from '@/components/ui/notice';
+import { RouteForm } from '@/components/ui/route-form';
 import { Switch } from '@/components/ui/switch';
 import { api, ApiError, track } from '@/lib/client/api';
 import { KEYS, store } from '@/lib/client/storage';
@@ -118,7 +119,7 @@ export function CreateFlow({ initialFormat, initialTemplate, venueId }: { initia
           </button>
         ) : null}
         <div className="min-w-0 flex-1">
-          <p className="text-2xs font-medium uppercase text-fg-3">Step {draft.step} of 3</p>
+          <p className="text-xs font-medium text-fg-3">Step {draft.step} of 3</p>
           <h1 className="text-xl font-semibold">{stepTitle}</h1>
         </div>
         <ol className="flex gap-1" aria-hidden>
@@ -129,7 +130,7 @@ export function CreateFlow({ initialFormat, initialTemplate, venueId }: { initia
       {draft.step === 1 ? (
         <div className="space-y-6">
           <section>
-            <h2 className="mb-2 text-2xs font-medium uppercase text-fg-3">Templates</h2>
+            <h2 className="text-sm font-semibold text-fg mb-2">Templates</h2>
             <div className="grid grid-cols-2 gap-2">
               {TEMPLATES.map((t) => (
                 <button
@@ -146,7 +147,7 @@ export function CreateFlow({ initialFormat, initialTemplate, venueId }: { initia
             </div>
           </section>
           <section>
-            <h2 className="mb-2 text-2xs font-medium uppercase text-fg-3">Or start from a format</h2>
+            <h2 className="text-sm font-semibold text-fg mb-2">Or start from a format</h2>
             <ul className="-mx-4 border-y border-border lg:mx-0 lg:rounded-md lg:border">
               {FORMATS.map((f) => (
                 <li key={f}>
@@ -268,4 +269,9 @@ export function CreateFlow({ initialFormat, initialTemplate, venueId }: { initia
       ) : null}
     </div>
   );
+}
+
+/** Opened from inside the app: a page on desktop, a sheet over the page you were on elsewhere. */
+export function CreateRouteForm(props: Parameters<typeof CreateFlow>[0]) {
+  return <RouteForm title="Create a competition">{() => <CreateFlow {...props} />}</RouteForm>;
 }

@@ -90,7 +90,7 @@ export function Desk({ venue, today, dates, welcome }: { venue: DeskVenue; today
         <div className="flex min-w-0 items-center gap-3">
           {venue.photos?.[0] ? <VenueThumb venueId={venue.id} photo={venue.photos[0]} fallback={null} size={40} /> : null}
           <div className="min-w-0">
-            <p className="text-2xs font-medium uppercase text-fg-3">Desk</p>
+            <p className="text-xs font-medium text-fg-3">Desk</p>
             <h1 className="truncate text-xl font-semibold">{venue.name}</h1>
           </div>
         </div>
@@ -340,7 +340,7 @@ function Timeline({ venue, date, courtId, intervals, bookings, now, onFree, onBo
           className="flex h-11 w-full items-center justify-between rounded border border-dashed border-border px-3 text-sm text-fg-3 hover:border-accent hover:text-fg"
         >
           <span className="tnum">{fmtMinutes(r.start)}</span>
-          <span className="tnum">+ {formatKwacha(r.price)}{r.peak ? <span className="ml-1 text-[10px] font-medium uppercase text-accent-text">Peak</span> : null}</span>
+          <span className="tnum">+ {formatKwacha(r.price)}{r.peak ? <span className="ml-1 text-[10px] font-medium text-accent-text">Peak</span> : null}</span>
         </button>
       );
       if (run.length === 1 || open.has(start)) {

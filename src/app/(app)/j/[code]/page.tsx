@@ -24,7 +24,7 @@ export default async function JoinPage({ params }: { params: { code: string } })
   return (
     <div className="mx-auto max-w-sm space-y-5 pt-6">
       <div>
-        <p className="text-2xs font-medium uppercase text-fg-3">{FORMAT_LABEL[c.format]} · {c.participantCount} players · by {c.ownerName}</p>
+        <p className="text-xs font-medium text-fg-3">{FORMAT_LABEL[c.format]} · {c.participantCount} players · by {c.ownerName}</p>
         <h1 className="mt-1 text-xl font-semibold">{c.name}</h1>
         {c.settings.entryFee ? <p className="mt-1 text-sm text-fg-2">Entry fee K{c.settings.entryFee.amount}{c.settings.entryFee.payTo ? `, pay ${c.settings.entryFee.payTo}` : ''}</p> : null}
       </div>

@@ -97,7 +97,7 @@ export default function BookingSheet({ venue, booking: b, role, dayBookings, onC
 
         {b.payments.length ? (
           <section>
-            <h3 className="mb-1 text-2xs font-medium uppercase text-fg-3">Payments</h3>
+            <h3 className="text-sm font-semibold text-fg mb-1">Payments</h3>
             <ul className="divide-y divide-border rounded-md border border-border text-xs">
               {b.payments.map((p) => (
                 <li key={p.id} className="flex items-center justify-between gap-2 px-3 py-2">

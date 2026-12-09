@@ -28,14 +28,14 @@ export function StandingsTable({ rows, full, fullHref, compactHref, matchesHref 
   compactHref: string;
   matchesHref: (pid: string) => string;
 }) {
-  const th = 'h-8 bg-surface px-2 text-2xs font-medium uppercase text-fg-3';
+  const th = 'h-8 bg-surface px-2 text-xs font-medium text-fg-3';
   const num = 'text-right';
   const td = 'h-12 px-2 lg:h-9';
   const numTd = cn(td, 'text-right text-fg-2');
   return (
     <div>
       <div className="mb-2 flex items-center justify-between">
-        <h2 className="text-2xs font-medium uppercase text-fg-3">Table (log)</h2>
+        <h2 className="text-sm font-semibold text-fg">Table (log)</h2>
         <Link href={full ? compactHref : fullHref} scroll={false} className="text-xs text-fg-2 underline-offset-4 hover:text-fg hover:underline">
           {full ? 'Compact table' : 'Full table'}
         </Link>

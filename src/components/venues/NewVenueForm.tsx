@@ -24,11 +24,11 @@ const LEDE = 'Show your free slots, take requests and stop double bookings. Free
 
 /** Opened from inside the app: a page on desktop, a sheet over the page you were on elsewhere. */
 export function NewVenueRouteForm() {
-  return <RouteForm title={TITLE} description={LEDE}><NewVenueForm embedded /></RouteForm>;
+  return <RouteForm title={TITLE} description={LEDE}>{(mode) => <NewVenueForm embedded={mode === 'sheet'} />}</RouteForm>;
 }
 
 /** One screen, sensible defaults: a venue in under a minute. Everything else lives in Manage. */
-/** `embedded`: the title comes from the page or sheet around it. */
+/** `embedded`: inside a sheet, which shows the title and keeps the button in reach. */
 export function NewVenueForm({ embedded = false }: { embedded?: boolean }) {
   const router = useRouter();
   const [name, setName] = useState('');
@@ -111,7 +111,7 @@ export function NewVenueForm({ embedded = false }: { embedded?: boolean }) {
       <Field label="WhatsApp number for bookings" htmlFor="vp" hint="Players use it to reach you. You can change it later."><Input id="vp" type="tel" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="097…" /></Field>
       {error ? <Notice tone="error">{error}</Notice> : null}
       {/* In the phone sheet the button stays in reach while the form scrolls. */}
-      <div className={cn('space-y-2', embedded && 'sticky -bottom-4 -mx-4 border-t border-border bg-elevated px-4 pb-4 pt-3 lg:static lg:mx-0 lg:border-0 lg:bg-transparent lg:p-0')}>
+      <div className={cn('space-y-2', embedded && 'sticky -bottom-4 -mx-4 border-t border-border bg-elevated px-4 pb-4 pt-3')}>
         <Button type="submit" size="lg" className="w-full" loading={busy}>Create venue</Button>
         <p className="text-xs text-fg-3">Peak prices, deposits, mobile-money payments and staff can be set up next.</p>
       </div>

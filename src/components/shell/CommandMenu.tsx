@@ -110,7 +110,7 @@ export default function CommandMenu() {
         <Command.List className="max-h-[360px] overflow-y-auto p-2">
           <Command.Empty className="px-2 py-6 text-center text-sm text-fg-3">No results.</Command.Empty>
           {results.length ? (
-            <Command.Group heading="Competitions" className="text-2xs text-fg-3 [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:uppercase">
+            <Command.Group heading="Competitions" className="text-xs text-fg-3 [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 ">
               {results.map((r) => (
                 <Command.Item key={r.id} value={`comp ${r.name} ${r.id}`} onSelect={() => go(`/competitions/${r.slug}`)} className={item}>
                   <Trophy {...icon} /> {r.name}
@@ -118,7 +118,7 @@ export default function CommandMenu() {
               ))}
             </Command.Group>
           ) : null}
-          <Command.Group heading="Actions" className="text-2xs text-fg-3 [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:uppercase">
+          <Command.Group heading="Actions" className="text-xs text-fg-3 [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 ">
             <Command.Item onSelect={() => go('/competitions/new')} className={item}><Plus {...icon} /> Create competition <kbd className="ml-auto text-2xs">C</kbd></Command.Item>
             <Command.Item onSelect={() => go('/')} className={item}><Home {...icon} /> Go to Home <kbd className="ml-auto text-2xs">G H</kbd></Command.Item>
             <Command.Item onSelect={() => go('/competitions')} className={item}><Compass {...icon} /> Browse competitions <kbd className="ml-auto text-2xs">G B</kbd></Command.Item>
@@ -131,7 +131,7 @@ export default function CommandMenu() {
             <Command.Item onSelect={() => { setOpen(false); setHelp(true); }} className={item}><Keyboard {...icon} /> Keyboard shortcuts <kbd className="ml-auto text-2xs">?</kbd></Command.Item>
           </Command.Group>
           {follows.length ? (
-            <Command.Group heading="Following" className="text-2xs text-fg-3 [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:uppercase">
+            <Command.Group heading="Following" className="text-xs text-fg-3 [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 ">
               {follows.slice(0, 8).map((f) => (
                 <Command.Item key={f.id} value={`follow ${f.name} ${f.id}`} onSelect={() => go(`/competitions/${f.slug}`)} className={item}>
                   <Trophy {...icon} /> {f.name}

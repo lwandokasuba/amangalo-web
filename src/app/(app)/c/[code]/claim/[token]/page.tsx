@@ -15,7 +15,7 @@ export default async function ClaimPage({ params }: { params: { code: string; to
   }
   return (
     <div className="mx-auto max-w-sm space-y-4 pt-6">
-      <p className="text-2xs font-medium uppercase text-fg-3">{data.competition.name}</p>
+      <p className="text-xs font-medium text-fg-3">{data.competition.name}</p>
       <h1 className="text-xl font-semibold">Are you {participant.name}?</h1>
       <p className="text-sm text-fg-2">Claim this spot to see your next match first and report your own results.</p>
       <ClaimForm code={params.code} token={decodeURIComponent(params.token)} slug={data.competition.slug} competitionId={data.competition.id} claimed={Boolean(participant.userId)} />
