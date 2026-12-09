@@ -5,9 +5,9 @@ src,out=sys.argv[1],sys.argv[2]
 glyphs={}; layouts={}; am=None; pos=None
 def jsx(s):
     s=re.sub(r'(\d+\.\d{3,})',lambda m:('%.2f'%float(m.group(1))).rstrip('0').rstrip('.'),s)
-    for a,b in [('stroke-width','strokeWidth'),('stroke-linecap','strokeLinecap'),('stroke-linejoin','strokeLinejoin'),('clip-path','clipPath')]:
+    for a,b in [('stroke-width','strokeWidth'),('stroke-linecap','strokeLinecap'),('stroke-linejoin','strokeLinejoin'),('clip-path','clipPath'),('fill-rule','fillRule'),('clip-rule','clipRule')]:
         s=s.replace(a+'=',b+'=')
-    s=s.replace('<clipPath id="CLIP">','<clipPath id={clip}>').replace('clipPath="url(#CLIP)"','clipPath={`url(#${clip})`}')
+    s=s.replace('<clipPath id="CLIP">','<clipPath id={clip}>').replace('clipPath="url(#CLIP)"','clipPath={`url(#${clip})`}').replace('<mask id="CLIP"','<mask id={clip}').replace('mask="url(#CLIP)"','mask={`url(#${clip})`}')
     s=re.sub(r' fill="#e5a50a"| fill="#f4f4f5"',' fill="currentColor"',s)
     s=re.sub(r' stroke="#e5a50a"| stroke="#f4f4f5"',' stroke="currentColor"',s)
     s=re.sub(r'\s*/>','/>',s)
@@ -21,18 +21,16 @@ for f in sorted(glob.glob(src+'/*-dark.svg')):
     slots=[]
     for p in parts[1:]:
         x,y,inner=re.match(r'<g transform="translate\(([\d.]+) ([\d.]+)\) scale\(1\.7600\)">(.*)</g>',p.replace('</svg>',''),re.S).groups()
-        inner=inner.replace("#e5a50a","#f4f4f5"); inner=re.sub(r'id="[a-z]+\d"','id="CLIP"',inner); inner=re.sub(r'url\(#[a-z]+\d\)','url(#CLIP)',inner)
+        inner=inner.replace("#e5a50a","#f4f4f5"); inner=re.sub(r'id="[^"]+"','id="CLIP"',inner); inner=re.sub(r'url\(#[^)]+\)','url(#CLIP)',inner)
+        assert inner.count('id="CLIP"')<=1, (sport,'a glyph may define at most one clip or mask')
         slots.append((float(x),float(y),inner))
     p=[(x,y) for x,y,_ in slots]
     assert pos is None or pos==p, (sport,p); pos=p
-    names=[]
-    for i,(x,y,inner) in enumerate(slots):
-        m=re.search(r'id="CLIP"',inner)
-        # neutral glyph names via previous parse: find name by matching later
-        names.append(inner)
     glyphs[sport]=slots[3][2]
     layouts[sport]=[sl[2] for sl in slots[:3]]
 inv={v:k for k,v in glyphs.items()}
+assert len(inv)==len(glyphs), 'two sports share identical glyph markup'
+assert all(g in inv for v in layouts.values() for g in v), 'a neutral glyph matches no sport'
 lay={k:[inv[g] for g in v] for k,v in layouts.items()}
 sports=sorted(glyphs, key=lambda s:(s!='football',s))
 o=[]

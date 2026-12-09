@@ -7,7 +7,7 @@ import { LOGO_GLYPHS, LOGO_LETTERS, LOGO_NEIGHBOURS, LOGO_SLOTS, type LogoSport 
  * bottom-right slot. Mono parts use currentColor, so it follows the theme. Size it by height (e.g. `h-5`).
  */
 export function Wordmark({ sport = 'football', className }: { sport?: LogoSport; className?: string }) {
-  const id = useId();
+  const id = useId().replace(/:/g, ''); // colons break url(#…) references in some browsers
   const symbols = [...LOGO_NEIGHBOURS[sport], sport];
   return (
     <svg viewBox="0 0 339 100" role="img" aria-label="Amangalo" className={cn('h-5 w-auto shrink-0', className)}>

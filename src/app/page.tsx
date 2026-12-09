@@ -4,6 +4,7 @@ import type { LucideIcon } from 'lucide-react';
 import { ArrowRight, CalendarCheck, MessageCircle, Radio, Signal, Smartphone, Trophy, Wallet } from 'lucide-react';
 import { Wordmark } from '@/components/brand/Wordmark';
 import { CompetitionRows } from '@/components/CompetitionRows';
+import { AccountCtas } from '@/components/home/AccountCtas';
 import { HomePersonal } from '@/components/home/HomePersonal';
 import { JoinCodeForm } from '@/components/home/JoinCodeForm';
 import { CtaDecor, HeroBackdrop, HeroBalls, VenueBackdrop } from '@/components/home/LandingDecor';
@@ -87,10 +88,11 @@ export default async function HomePage() {
                 Run your league or tournament from your phone, follow scores as they happen, and book a futsal or basketball court near you. No app to install, light on data.
               </p>
               <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-                <ButtonLink href="/register" size="lg">Create a free account</ButtonLink>
+                <AccountCtas variant="hero" />
                 <ButtonLink href="/competitions" size="lg" variant="secondary">Browse competitions</ButtonLink>
                 <ButtonLink href="/venues" size="lg" variant="secondary">Book a court</ButtonLink>
               </div>
+              <JoinCodeForm />
               <p className="text-xs text-fg-3">
                 Or <Link href="/competitions/new" className="text-fg-2 underline underline-offset-2 hover:text-fg">start a competition as a guest</Link>. No sign-up needed.
               </p>
@@ -136,7 +138,6 @@ export default async function HomePage() {
             </li>
           ))}
         </ol>
-        <div className="mt-5"><JoinCodeForm /></div>
       </section>
 
       <section aria-labelledby="formats-title" className="mt-12">
@@ -207,8 +208,7 @@ export default async function HomePage() {
             <h2 id="cta-title" className="text-xl font-semibold">Get your league on Amangalo</h2>
             <p className="mx-auto mt-2 max-w-md text-sm text-fg-2">Free for players, organisers and venues. Set up in a minute from your phone.</p>
             <div className="mt-5 flex flex-col justify-center gap-3 sm:flex-row">
-              <ButtonLink href="/register" size="lg">Create a free account</ButtonLink>
-              <ButtonLink href="/login" size="lg" variant="ghost">Sign in</ButtonLink>
+              <AccountCtas variant="band" />
             </div>
           </div>
         </Parallax>
@@ -223,7 +223,7 @@ export default async function HomePage() {
           <Link href="/competitions" className="hover:text-fg">Competitions</Link>
           <Link href="/venues" className="hover:text-fg">Venues</Link>
           <Link href="/venues/new" className="hover:text-fg">List your venue</Link>
-          <Link href="/login" className="hover:text-fg">Sign in</Link>
+          <AccountCtas variant="footer" />
         </nav>
       </footer>
     </>
