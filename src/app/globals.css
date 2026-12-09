@@ -60,6 +60,10 @@
 }
 
 @layer base {
+  html,
+  body {
+    overflow-x: clip;
+  }
   html {
     -webkit-text-size-adjust: 100%;
     -webkit-tap-highlight-color: transparent;
@@ -117,10 +121,6 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
-  /* Parallax pieces stay where the markup put them. */
-  [data-drift] {
-    transform: none !important;
-  }
 }
 
 [data-lite='1'] *,
@@ -128,9 +128,6 @@
 [data-lite='1'] *::after {
   animation: none !important;
   transition: none !important;
-}
-[data-lite='1'] [data-drift] {
-  transform: none !important;
 }
 
 /* Venue photos: Lite mode skips sharp images; the blurred placeholder or colour stays. */
