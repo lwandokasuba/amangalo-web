@@ -92,7 +92,7 @@ export function TabBar() {
       className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-border bg-bg/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
     >
       {items.map(({ href, label, icon: Icon }) => {
-        const active = href === '/profile' ? pathname.startsWith('/profile') || pathname === '/login' || pathname === '/register' : isActive(pathname, href);
+        const active = isActive(pathname, href);
         return (
           <Link
             key={href}
