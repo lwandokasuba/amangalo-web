@@ -20,7 +20,7 @@ Zambian WhatsApp groups, five-a-side teams, pool and gaming lounges, court opera
 
 ## Design rules (Lwando, 2026-12-09)
 - Flat: no shadows, blurs or gradient washes; hairline borders separate layers; focus is a solid gold ring.
-- Forms with their own URL (List your venue, Create a competition, profile): a full page on desktop, a bottom sheet over the previous page on phones and tablets (`RouteForm`, `(app)/@modal`). A direct visit always gets the page.
+- Forms with their own URL (List your venue, Create a competition, profile): a full page on tablets and desktop, a bottom sheet over the previous page on phones (`RouteForm`, `(app)/@modal`, switch at 768px where Sheet stops being a bottom sheet). A direct visit always gets the page.
 - Small in-context forms (walk-in, block time, rename): `Sheet`, a bottom sheet on phones and a centred dialog on desktop.
 - Every list has an empty state: what goes here, why it's empty, one next step (`EmptyState`, logo grid with an open dashed slot).
 - Headings in sentence case; no tracked-capital eyebrows.
