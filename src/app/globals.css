@@ -64,6 +64,16 @@
   body {
     overflow-x: clip;
   }
+  /* The app shell's tab bar and sidebar, for fixed chrome (the offline strip) to sit clear of. */
+  body:has([data-shell]) {
+    --chrome-bottom: calc(56px + env(safe-area-inset-bottom));
+  }
+  @screen lg {
+    body:has([data-shell]) {
+      --chrome-bottom: 0px;
+      --chrome-left: 15rem;
+    }
+  }
   html {
     -webkit-text-size-adjust: 100%;
     -webkit-tap-highlight-color: transparent;

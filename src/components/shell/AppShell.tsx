@@ -2,17 +2,13 @@ import Link from 'next/link';
 import { Plus } from 'lucide-react';
 import { ButtonLink } from '@/components/ui/button';
 import { Wordmark } from '@/components/brand/Wordmark';
-import { ClientChrome } from './ClientChrome';
 import { FollowingNav, PrimaryNav, TabBar } from './Nav';
 import { AccountLink } from './AccountLink';
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <>
-      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-elevated focus:px-3 focus:py-2">
-        Skip to content
-      </a>
-      <div className="lg:flex">
+      <div data-shell className="lg:flex">
         <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-border bg-surface lg:flex">
           <div className="flex h-11 items-center px-4">
             <Link href="/" className="rounded">
@@ -47,7 +43,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </div>
       <TabBar />
-      <ClientChrome />
     </>
   );
 }

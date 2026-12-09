@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import { Inter, Saira_Condensed } from 'next/font/google';
+import { ClientChrome } from '@/components/shell/ClientChrome';
 import './globals.css';
 
 const inter = Inter({
@@ -42,7 +43,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: bootScript }} />
       </head>
       <body>
+        <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-elevated focus:px-3 focus:py-2">
+          Skip to content
+        </a>
         {children}
+        <ClientChrome />
       </body>
     </html>
   );

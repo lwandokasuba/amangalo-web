@@ -1,9 +1,10 @@
 import type { Metadata } from 'next';
+import Image from 'next/image';
 import Link from 'next/link';
 import { SignedIn, SignedOut } from '@/components/auth/SignedIn';
 import { Wordmark } from '@/components/brand/Wordmark';
+import { JoinCodeForm } from '@/components/home/JoinCodeForm';
 import { HairlineBooking } from '@/components/landing/HairlineBooking';
-import { ClientChrome } from '@/components/shell/ClientChrome';
 import { listPublicCompetitions } from '@/server/repo';
 import '@/components/landing/hairline-kernel.css';
 import '@/components/landing/landing.css';
@@ -33,10 +34,10 @@ const MOMENTS = [
 ];
 
 const QUESTIONS = [
-  { q: 'What does it cost?', a: 'Nothing, for players, organisers or venues. Amangalo takes no commission on deposits.' },
-  { q: 'Do players need an account?', a: 'No. Players join with a code or a link. Organisers can start as a guest and add Google or an email later.' },
-  { q: 'Will it work on my phone?', a: 'It runs in the browser on any smartphone, and you can add it to your home screen.' },
-  { q: 'Where do deposits go?', a: 'Straight to the venue, by MTN, Airtel or Zamtel. A venue without a mobile-money account marks bookings paid by hand.' },
+  { q: 'What does it cost?', a: 'Nothing, for players, organisers or venues.' },
+  { q: 'Do players need an account?', a: 'No. They join with a code or a link. Organisers can start as a guest.' },
+  { q: 'Will it work on my phone?', a: 'Yes, in the browser on any smartphone. Nothing to install.' },
+  { q: 'Where do deposits go?', a: 'Straight to the venue, by MTN, Airtel or Zamtel. Amangalo takes no commission.' },
 ];
 
 async function onNow() {
@@ -53,9 +54,6 @@ export default async function LandingPage() {
 
   return (
     <div className="lp">
-      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-elevated focus:px-3 focus:py-2">
-        Skip to content
-      </a>
       <header className="lp-nav">
         <nav aria-label="Main" className="container">
           <Link href="/" className="home" aria-label="Amangalo home"><Wordmark /></Link>
@@ -79,11 +77,7 @@ export default async function LandingPage() {
               <div className="actions">
                 <SignedOut><Link href="/register" className="btn btn--primary">Create a free account</Link></SignedOut>
                 <SignedIn><Link href="/competitions/new" className="btn btn--primary">Create a competition</Link></SignedIn>
-                <form action="/j" method="get" className="lp-join">
-                  <label htmlFor="join-code" className="sr-only">Join with a code</label>
-                  <input id="join-code" name="code" required minLength={4} maxLength={8} autoComplete="off" autoCapitalize="characters" spellCheck={false} placeholder="Have a code?" />
-                  <button type="submit" className="btn btn--secondary">Join</button>
-                </form>
+                <JoinCodeForm classes={{ form: 'lp-join', input: 'lp-join-input', button: 'btn btn--secondary' }} submitLabel="Join" />
                 <small>Free. Nothing to install.</small>
               </div>
             </div>
@@ -133,7 +127,7 @@ export default async function LandingPage() {
         <section className="lp-section" aria-labelledby="courts-title">
           <div className="container lp-split lp-split--wide">
             <figure className="lp-capture">
-              <img src="/landing/free-slots.webp" width={720} height={1100} loading="lazy" decoding="async" alt="A venue’s booking page in Amangalo: tomorrow’s free slots for two futsal courts and a basketball court, priced K250 to K300." />
+              <Image src="/landing/free-slots.webp" width={720} height={1100} sizes="(max-width: 960px) 100vw, 360px" alt="A venue’s booking page in Amangalo: tomorrow’s free slots for two futsal courts and a basketball court, priced K250 to K300." />
               <figcaption>A venue’s booking page, as players see it.</figcaption>
             </figure>
             <div className="copy">
@@ -211,7 +205,6 @@ export default async function LandingPage() {
           </ul>
         </div>
       </footer>
-      <ClientChrome />
     </div>
   );
 }
