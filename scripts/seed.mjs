@@ -12,8 +12,8 @@
  *   player     player@amangalo.test  / amangalo-demo
  *
  * It refuses to run unless the Admin SDK points at the emulators, so it can
- * never write to a real Firebase project. Run it on fresh emulators: a second
- * run adds a second copy of everything. */
+ * never write to a real Firebase project. It starts by clearing the emulated
+ * Firestore and Realtime Database, so every run gives the same data. */
 import { randomBytes } from 'node:crypto';
 import { initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
@@ -230,8 +230,18 @@ async function seedVenues(org, player) {
   console.log(`  Kabulonga Hoops  /venues/${courts.slug}`);
 }
 
+async function clearEmulators() {
+  const fs = process.env.FIRESTORE_EMULATOR_HOST;
+  const rtdb = process.env.FIREBASE_DATABASE_EMULATOR_HOST;
+  await fetch(`http://${fs}/emulator/v1/projects/${PROJECT}/databases/(default)/documents`, { method: 'DELETE' });
+  if (rtdb) {
+    await fetch(`http://${rtdb}/.json?ns=${PROJECT}-default-rtdb`, { method: 'PUT', headers: { Authorization: 'Bearer owner' }, body: 'null' });
+  }
+}
+
 /* ------------------------------------------------------------------ */
 
+await clearEmulators();
 const org = await signIn('demo@amangalo.test', 'Chipo Mwansa');
 const player = await signIn('player@amangalo.test', 'Musonda Kaunda');
 await api(org, 'PATCH', '/api/me', { firstName: 'Chipo', lastName: 'Mwansa', city: 'Lusaka', country: 'Zambia' });
