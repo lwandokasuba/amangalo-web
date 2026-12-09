@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { Inter, Saira_Condensed } from 'next/font/google';
 import { ClientChrome } from '@/components/shell/ClientChrome';
+import { OG_BASE, SITE_NAME, SITE_URL } from '@/lib/site';
 import './globals.css';
 
 const inter = Inter({
@@ -14,10 +15,14 @@ const inter = Inter({
 const saira = Saira_Condensed({ subsets: ['latin'], weight: '800', display: 'swap', preload: false, variable: '--font-saira' });
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000'),
+  metadataBase: new URL(SITE_URL),
   title: { default: 'Amangalo · Leagues and court bookings', template: '%s · Amangalo' },
   description: 'Leagues and court bookings. Run your league, knockout or leaderboard from your phone, and book courts at venues near you. Tables, brackets and scores your whole WhatsApp group can follow. Free.',
-  applicationName: 'Amangalo',
+  applicationName: SITE_NAME,
+  // Each page's own path, without query strings (filters and search results canonicalise to the list).
+  alternates: { canonical: './' },
+  openGraph: OG_BASE,
+  twitter: { card: 'summary_large_image' },
   manifest: '/manifest.webmanifest',
   appleWebApp: { capable: true, title: 'Amangalo', statusBarStyle: 'black-translucent' },
   formatDetection: { telephone: false },

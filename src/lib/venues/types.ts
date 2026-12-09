@@ -231,3 +231,7 @@ export const VENUE_LIMITS = {
   photos: 6,
   photoBytes: { lg: 450_000, md: 160_000, th: 24_000 },
 };
+
+/** Shown on the browse page, in the sitemap and in structured data: public, taking bookings, with a named owner. */
+export const isListedVenue = (v: Pick<Venue, 'visibility' | 'status' | 'ownerIsAnonymous'>) =>
+  v.visibility === 'public' && v.status === 'active' && !v.ownerIsAnonymous;

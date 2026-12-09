@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { JoinCodeForm } from '@/components/home/JoinCodeForm';
 
-export const metadata: Metadata = { title: 'Join with a code' };
+export const metadata: Metadata = { title: 'Join with a code', robots: { index: false } };
 
 export default function JoinCodePage({ searchParams }: { searchParams: { code?: string } }) {
   const code = searchParams.code?.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');

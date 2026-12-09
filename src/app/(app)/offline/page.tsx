@@ -1,6 +1,6 @@
 import { WifiOff } from 'lucide-react';
 
-export const metadata = { title: 'Offline' };
+export const metadata = { title: 'Offline', robots: { index: false } };
 
 export default function OfflinePage() {
   return (

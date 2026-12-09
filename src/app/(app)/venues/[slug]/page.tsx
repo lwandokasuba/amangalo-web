@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Trophy } from 'lucide-react';
+import { JsonLd } from '@/components/seo/JsonLd';
 import { StaffLink } from '@/components/venues/StaffLink';
 import { HERO_VARIANTS, VenueHero, type HeroVariant } from '@/components/venues/VenueHero';
 import { VenueBooking } from '@/components/venues/VenueBooking';
@@ -9,7 +10,10 @@ import { SectionTitle } from '@/components/ui/notice';
 import { Pill } from '@/components/ui/status';
 import { FORMAT_LABEL } from '@/lib/models';
 import { upcomingDates, venueSlots } from '@/lib/venues/availability';
+import { photoUrl } from '@/lib/venues/photos';
 import { waLink } from '@/lib/venues/messages';
+import { venueJsonLd } from '@/lib/seo';
+import { OG_BASE } from '@/lib/site';
 import { priceRange } from '@/lib/venues/pricing';
 import { fmtMinutes, todayIn, WEEKDAYS } from '@/lib/venues/time';
 import { SPORT_LABEL } from '@/lib/venues/types';
@@ -27,7 +31,15 @@ async function load(slug: string) {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const v = await load(params.slug);
   const description = `${v.sports.map((s) => SPORT_LABEL[s]).join(', ')} in ${v.area || v.city}. ${priceRange(v)}. See free slots and request a booking.`;
-  return { title: v.name, description, openGraph: { title: v.name, description }, robots: v.visibility === 'unlisted' ? { index: false } : undefined };
+  const cover = v.photos?.[0];
+  // Setting openGraph here drops the inherited site-wide image, so name it when there's no photo.
+  const images = [cover ? { url: photoUrl(v.id, cover, 'lg'), alt: v.name } : '/opengraph-image'];
+  return {
+    title: v.name,
+    description,
+    openGraph: { ...OG_BASE, title: v.name, description, images },
+    robots: v.visibility === 'unlisted' ? { index: false } : undefined,
+  };
 }
 
 export default async function VenuePage({ params, searchParams }: Props) {
@@ -49,6 +61,7 @@ export default async function VenuePage({ params, searchParams }: Props) {
 
   return (
     <div className="space-y-6">
+      <JsonLd data={venueJsonLd(venue)} />
       <VenueHero
         venue={venue}
         variant={((HERO_VARIANTS as readonly string[]).includes(searchParams.hero ?? '') ? searchParams.hero : 'auto') as HeroVariant}

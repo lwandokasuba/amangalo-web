@@ -3,7 +3,7 @@ import { CreateFlow } from '@/components/create/CreateFlow';
 import { FORMATS, type Format } from '@/lib/models';
 import { templateById } from '@/lib/templates';
 
-export const metadata: Metadata = { title: 'Create a competition' };
+export const metadata: Metadata = { title: 'Create a competition', robots: { index: false } };
 
 export default function NewCompetitionPage({ searchParams }: { searchParams: { format?: string; template?: string; venue?: string } }) {
   const format = FORMATS.includes(searchParams.format as Format) ? (searchParams.format as Format) : undefined;

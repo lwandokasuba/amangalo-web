@@ -5,7 +5,7 @@ import { EmptyState } from '@/components/ui/notice';
 import { FORMAT_LABEL } from '@/lib/models';
 import { getCompetitionData, resolveJoinCode } from '@/server/repo';
 
-export const metadata: Metadata = { title: 'Join' };
+export const metadata: Metadata = { title: 'Join', robots: { index: false } };
 
 export default async function JoinPage({ params }: { params: { code: string } }) {
   const ref = await resolveJoinCode(params.code);
