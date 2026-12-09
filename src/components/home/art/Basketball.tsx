@@ -1,7 +1,5 @@
-import type { ArtProps } from './types';
-
 /** Basketball in the brand gold, with seams in the on-accent colour. */
-export function Basketball({ className }: ArtProps) {
+export function Basketball({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 64 64" className={className} aria-hidden focusable="false">
       <circle cx="32" cy="32" r="30" fill="var(--accent)" />

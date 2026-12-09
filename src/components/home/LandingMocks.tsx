@@ -1,3 +1,5 @@
+import { Dot } from '@/components/ui/status';
+import { cn } from '@/lib/cn';
 import type { StandingRow } from '@/lib/models';
 
 /** Static product previews for the landing page: plain HTML, so they cost no image download and follow the theme. */
@@ -11,16 +13,12 @@ const TABLE: Pick<StandingRow, 'rank' | 'name' | 'played' | 'gd' | 'points'>[] =
 ];
 const YOU = 3;
 
-function LiveDot() {
-  return <span className="h-1.5 w-1.5 animate-pulse-dot rounded-full bg-live" aria-hidden />;
-}
-
 export function LeagueTableMock() {
   return (
     <figure aria-label="Example league table" className="overflow-hidden rounded-md border border-border-strong bg-bg">
       <figcaption className="flex h-9 items-center justify-between border-b border-border bg-surface px-3 text-xs">
         <span className="font-medium text-fg">Sunday 5-a-side</span>
-        <span className="inline-flex items-center gap-1.5 text-live"><LiveDot />Live</span>
+        <span className="inline-flex items-center gap-1.5 text-live"><Dot tone="live" />Live</span>
       </figcaption>
       <table className="w-full text-sm">
         <thead>
@@ -34,7 +32,7 @@ export function LeagueTableMock() {
         </thead>
         <tbody>
           {TABLE.map((r) => (
-            <tr key={r.name} className={r.rank === YOU ? 'border-b border-border bg-accent-soft last:border-0' : 'border-b border-border last:border-0'}>
+            <tr key={r.name} className={cn('border-b border-border last:border-0', r.rank === YOU && 'bg-accent-soft')}>
               <td className="h-9 px-3 text-fg-3" style={r.rank === YOU ? { boxShadow: 'inset 2px 0 var(--accent)' } : undefined}>{r.rank}</td>
               <th scope="row" className="truncate px-2 text-left font-medium">{r.name}{r.rank === YOU ? <span className="font-normal text-fg-3"> (you)</span> : null}</th>
               <td className="px-2 text-right text-fg-2">{r.played}</td>
@@ -54,7 +52,7 @@ export function LiveScoreMock() {
     <figure aria-label="Example live score" className="rounded-md border border-border-strong bg-bg p-3">
       <figcaption className="flex items-center justify-between text-2xs uppercase text-fg-3">
         <span>Lusaka Futsal Cup · Semi-final</span>
-        <span className="inline-flex items-center gap-1.5 text-live"><LiveDot />34′</span>
+        <span className="inline-flex items-center gap-1.5 text-live"><Dot tone="live" />34′</span>
       </figcaption>
       <div className="mt-2 grid grid-cols-[1fr_auto_1fr] items-center gap-3">
         <span className="truncate font-medium">Kabwata Eagles</span>
@@ -88,12 +86,8 @@ export function SlotGridMock() {
             <span className="self-center text-xs text-fg-3">{s.time}</span>
             {s.cells.map((price, col) => {
               const picked = row === PICKED.row && col === PICKED.col;
-              if (!price) return <span key={col} className="flex h-9 items-center rounded bg-hover px-2 text-xs text-fg-3">Booked</span>;
-              return (
-                <span key={col} className={picked ? 'flex h-9 items-center rounded border border-accent bg-accent-soft px-2 font-medium' : 'flex h-9 items-center rounded border border-border-strong px-2'}>
-                  {price}
-                </span>
-              );
+              const state = !price ? 'bg-hover text-xs text-fg-3' : picked ? 'border border-accent bg-accent-soft font-medium' : 'border border-border-strong';
+              return <span key={col} className={cn('flex h-9 items-center rounded px-2', state)}>{price ?? 'Booked'}</span>;
             })}
           </div>
         ))}

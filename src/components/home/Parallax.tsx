@@ -25,40 +25,43 @@ export function Parallax(props: ComponentPropsWithoutRef<'div'>) {
 
     let frame = 0;
     let visible = false;
-    let moved = false;
+    // Where the block could first be seen, in page pixels: 0 for a block above the fold, otherwise the
+    // scroll position at which it enters from the bottom. Measured on resize, not per frame.
+    let enter = 0;
+    const measure = () => {
+      enter = Math.max(0, root.getBoundingClientRect().top + window.scrollY - window.innerHeight);
+    };
 
     const paint = () => {
       frame = 0;
-      if (reduced.matches || isLite()) {
-        if (moved) for (const { el } of items) el.style.transform = '';
-        moved = false;
-        return;
-      }
-      // Pixels scrolled since the block could first be seen: 0 at the top of the page for a block
-      // above the fold, otherwise 0 as it enters from the bottom. So nothing jumps on first paint.
-      const y = window.scrollY;
-      const enter = Math.max(0, root.getBoundingClientRect().top + y - window.innerHeight);
-      const offset = Math.max(0, y - enter);
+      // globals.css pins [data-drift] in place under reduced motion and Lite mode, so just skip the work.
+      if (reduced.matches || isLite()) return;
+      const offset = Math.max(0, window.scrollY - enter);
       for (const { el, drift, spin } of items) {
         el.style.transform = `translate3d(0,${(offset * drift).toFixed(1)}px,0) rotate(${(offset * spin).toFixed(1)}deg)`;
       }
-      moved = true;
     };
     const schedule = () => {
       if (visible && !frame) frame = requestAnimationFrame(paint);
     };
 
+    const onResize = () => {
+      measure();
+      schedule();
+    };
+
     const io = new IntersectionObserver((entries) => {
       visible = entries.some((e) => e.isIntersecting);
+      if (visible) measure(); // also picks up layout shifts above the block
       schedule();
     });
     io.observe(root);
     window.addEventListener('scroll', schedule, { passive: true });
-    window.addEventListener('resize', schedule, { passive: true });
+    window.addEventListener('resize', onResize, { passive: true });
     return () => {
       io.disconnect();
       window.removeEventListener('scroll', schedule);
-      window.removeEventListener('resize', schedule);
+      window.removeEventListener('resize', onResize);
       if (frame) cancelAnimationFrame(frame);
     };
   }, []);

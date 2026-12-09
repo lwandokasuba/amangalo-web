@@ -13,7 +13,7 @@ import { Whistle } from './art/Whistle';
 /** One floating piece. `drift` and `spin` are read by <Parallax>; without it the piece just sits still. */
 function Drift({ drift, spin, className, children }: { drift: number; spin?: number; className?: string; children: ReactNode }) {
   return (
-    <span data-drift={drift} data-spin={spin} className={cn('absolute block will-change-transform', className)}>
+    <span data-drift={drift} data-spin={spin} className={cn('absolute block', className)}>
       {children}
     </span>
   );

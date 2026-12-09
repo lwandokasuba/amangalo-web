@@ -39,10 +39,10 @@ export function Skeleton({ className }: { className?: string }) {
   return <div aria-hidden className={cn('animate-pulse rounded bg-hover', className)} />;
 }
 
-export function SectionTitle({ children, action }: { children: ReactNode; action?: ReactNode }) {
+export function SectionTitle({ children, action, id }: { children: ReactNode; action?: ReactNode; id?: string }) {
   return (
     <div className="mb-2 flex items-center justify-between gap-2">
-      <h2 className="text-2xs font-medium uppercase text-fg-3">{children}</h2>
+      <h2 id={id} className="text-2xs font-medium uppercase text-fg-3">{children}</h2>
       {action}
     </div>
   );

@@ -2,9 +2,9 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import type { LucideIcon } from 'lucide-react';
 import { ArrowRight, CalendarCheck, MessageCircle, Radio, Signal, Smartphone, Trophy, Wallet } from 'lucide-react';
+import { SignedIn, SignedOut } from '@/components/auth/SignedIn';
 import { Wordmark } from '@/components/brand/Wordmark';
 import { CompetitionRows } from '@/components/CompetitionRows';
-import { AccountCtas } from '@/components/home/AccountCtas';
 import { HomePersonal } from '@/components/home/HomePersonal';
 import { JoinCodeForm } from '@/components/home/JoinCodeForm';
 import { CtaDecor, HeroBackdrop, HeroBalls, VenueBackdrop } from '@/components/home/LandingDecor';
@@ -88,7 +88,8 @@ export default async function HomePage() {
                 Run your league or tournament from your phone, follow scores as they happen, and book a futsal or basketball court near you. No app to install, light on data.
               </p>
               <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-                <AccountCtas variant="hero" />
+                <SignedOut><ButtonLink href="/register" size="lg">Create a free account</ButtonLink></SignedOut>
+                <SignedIn><ButtonLink href="/competitions/new" size="lg">Create a competition</ButtonLink></SignedIn>
                 <ButtonLink href="/competitions" size="lg" variant="secondary">Browse competitions</ButtonLink>
                 <ButtonLink href="/venues" size="lg" variant="secondary">Book a court</ButtonLink>
               </div>
@@ -126,7 +127,7 @@ export default async function HomePage() {
       </section>
 
       <section aria-labelledby="steps-title" className="mt-12">
-        <SectionTitle><span id="steps-title">How it works</span></SectionTitle>
+        <SectionTitle id="steps-title">How it works</SectionTitle>
         <ol className="grid gap-3 sm:grid-cols-3">
           {STEPS.map((s, i) => (
             <li key={s.title} className="flex gap-3 border-t border-border pt-3">
@@ -141,7 +142,7 @@ export default async function HomePage() {
       </section>
 
       <section aria-labelledby="formats-title" className="mt-12">
-        <SectionTitle><span id="formats-title">Four ways to compete</span></SectionTitle>
+        <SectionTitle id="formats-title">Four ways to compete</SectionTitle>
         <ul className="-mx-4 grid border-y border-border sm:grid-cols-2 lg:mx-0 lg:rounded-md lg:border">
           {FORMATS.map((f) => (
             <li key={f} className="border-b border-border last:border-0 sm:odd:border-r sm:[&:nth-last-child(-n+2)]:border-b-0">
@@ -178,7 +179,7 @@ export default async function HomePage() {
       </section>
 
       <section aria-labelledby="local-title" className="mt-12">
-        <SectionTitle><span id="local-title">Built for Zambia</span></SectionTitle>
+        <SectionTitle id="local-title">Built for Zambia</SectionTitle>
         <ul className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
           {LOCAL.map(({ icon: Icon, title, body }) => (
             <li key={title} className="flex gap-3">
@@ -208,7 +209,11 @@ export default async function HomePage() {
             <h2 id="cta-title" className="text-xl font-semibold">Get your league on Amangalo</h2>
             <p className="mx-auto mt-2 max-w-md text-sm text-fg-2">Free for players, organisers and venues. Set up in a minute from your phone.</p>
             <div className="mt-5 flex flex-col justify-center gap-3 sm:flex-row">
-              <AccountCtas variant="band" />
+              <SignedOut>
+                <ButtonLink href="/register" size="lg">Create a free account</ButtonLink>
+                <ButtonLink href="/login" size="lg" variant="ghost">Sign in</ButtonLink>
+              </SignedOut>
+              <SignedIn><ButtonLink href="/dashboard" size="lg">Go to your competitions</ButtonLink></SignedIn>
             </div>
           </div>
         </Parallax>
@@ -223,7 +228,7 @@ export default async function HomePage() {
           <Link href="/competitions" className="hover:text-fg">Competitions</Link>
           <Link href="/venues" className="hover:text-fg">Venues</Link>
           <Link href="/venues/new" className="hover:text-fg">List your venue</Link>
-          <AccountCtas variant="footer" />
+          <SignedOut><Link href="/login" className="hover:text-fg">Sign in</Link></SignedOut>
         </nav>
       </footer>
     </>

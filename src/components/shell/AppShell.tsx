@@ -14,7 +14,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </a>
       <div className="lg:flex">
         <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-border bg-surface lg:flex">
-          <div className="flex h-11 items-center gap-2 px-4">
+          <div className="flex h-11 items-center px-4">
             <Link href="/" className="rounded">
               <Wordmark />
             </Link>
