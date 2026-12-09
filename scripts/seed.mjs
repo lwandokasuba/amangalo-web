@@ -23,8 +23,8 @@ const BASE = process.env.SEED_BASE ?? 'http://127.0.0.1:3000';
 const AUTH_HOST = process.env.FIREBASE_AUTH_EMULATOR_HOST;
 const PROJECT = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID ?? 'demo-amangalo';
 
-if (!process.env.FIRESTORE_EMULATOR_HOST || !AUTH_HOST) {
-  console.error('Refusing to seed: FIRESTORE_EMULATOR_HOST and FIREBASE_AUTH_EMULATOR_HOST must point at the emulators (see .env.example).');
+if (!process.env.FIRESTORE_EMULATOR_HOST || !AUTH_HOST || !process.env.FIREBASE_DATABASE_EMULATOR_HOST) {
+  console.error('Refusing to seed: FIRESTORE_EMULATOR_HOST, FIREBASE_AUTH_EMULATOR_HOST and FIREBASE_DATABASE_EMULATOR_HOST must point at the emulators (see .env.example).');
   process.exit(1);
 }
 
@@ -47,6 +47,7 @@ async function signIn(email, displayName) {
     body: JSON.stringify({ email, password: PASSWORD, returnSecureToken: true }),
   });
   const { idToken, localId } = await res.json();
+  if (!res.ok || !idToken) throw new Error(`Emulator sign-in for ${email} failed (${res.status})`);
   const user = { email, uid: localId, token: idToken };
   await api(user, 'POST', '/api/me', {});
   return user;

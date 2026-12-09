@@ -24,7 +24,7 @@ const LEDE = 'Show your free slots, take requests and stop double bookings. Free
 
 /** Opened from inside the app: a page on desktop, a sheet over the page you were on elsewhere. */
 export function NewVenueRouteForm() {
-  return <RouteForm title={TITLE} description={LEDE}>{(mode) => <NewVenueForm embedded={mode === 'sheet'} />}</RouteForm>;
+  return <RouteForm id="venue" title={TITLE} description={LEDE}>{(mode) => <NewVenueForm embedded={mode === 'sheet'} />}</RouteForm>;
 }
 
 /** One screen, sensible defaults: a venue in under a minute. Everything else lives in Manage. */

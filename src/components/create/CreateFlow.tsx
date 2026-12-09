@@ -32,7 +32,8 @@ const EMPTY: Draft = {
   step: 1, templateId: null, format: null, name: '', description: '', visibility: 'public', openJoin: false, names: '', settings: {},
 };
 
-export function CreateFlow({ initialFormat, initialTemplate, venueId }: { initialFormat?: Format; initialTemplate?: string; venueId?: string }) {
+/** `inSheet`: inside the phone sheet, whose scroll box ends at the sheet's edge, not above the tab bar. */
+export function CreateFlow({ initialFormat, initialTemplate, venueId, inSheet = false }: { initialFormat?: Format; initialTemplate?: string; venueId?: string; inSheet?: boolean }) {
   const router = useRouter();
   const [draft, setDraft] = useState<Draft>(EMPTY);
   const [busy, setBusy] = useState(false);
@@ -260,7 +261,7 @@ export function CreateFlow({ initialFormat, initialTemplate, venueId }: { initia
             hint={draft.openJoin ? 'You’ll start the competition when everyone is in.' : 'Fixtures are generated as soon as you create it.'}
           />
           {error ? <Notice tone="error">{error}</Notice> : null}
-          <div className="sticky bottom-[calc(64px+env(safe-area-inset-bottom))] bg-bg py-2 lg:bottom-0">
+          <div className={cn('sticky', inSheet ? '-bottom-4 -mx-4 border-t border-border bg-elevated px-4 pb-4 pt-3' : 'bottom-[calc(64px+env(safe-area-inset-bottom))] bg-bg py-2 lg:bottom-0')}>
             <Button size="lg" className="w-full" onClick={create} loading={busy}>
               {draft.openJoin ? 'Create and share link' : 'Create'}
             </Button>
@@ -273,5 +274,5 @@ export function CreateFlow({ initialFormat, initialTemplate, venueId }: { initia
 
 /** Opened from inside the app: a page on desktop, a sheet over the page you were on elsewhere. */
 export function CreateRouteForm(props: Parameters<typeof CreateFlow>[0]) {
-  return <RouteForm title="Create a competition">{() => <CreateFlow {...props} />}</RouteForm>;
+  return <RouteForm id="competition" title="Create a competition">{(mode) => <CreateFlow {...props} inSheet={mode === 'sheet'} />}</RouteForm>;
 }

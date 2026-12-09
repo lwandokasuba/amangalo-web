@@ -29,7 +29,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </aside>
 
         <div className="min-w-0 flex-1">
-          <header className="sticky top-0 z-30 flex h-12 items-center justify-between gap-2 border-b border-border bg-bg/95 px-4 backdrop-blur lg:hidden">
+          <header className="sticky top-0 z-30 flex h-12 items-center justify-between gap-2 border-b border-border bg-bg px-4 lg:hidden">
             <Link href="/">
               <Wordmark />
             </Link>

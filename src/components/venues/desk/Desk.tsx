@@ -33,6 +33,9 @@ type Open =
   | { kind: 'regulars'; seriesId: string | null }
   | null;
 
+/** Statuses that leave the slot free again. */
+const DEAD: string[] = ['cancelled', 'expired', 'declined'];
+
 export function Desk({ venue, today, dates, welcome }: { venue: DeskVenue; today: string; dates: string[]; welcome: boolean }) {
   const { status, user } = useRequiredSession();
   const [date, setDate] = useState(today);
@@ -136,11 +139,15 @@ export function Desk({ venue, today, dates, welcome }: { venue: DeskVenue; today
         <div className="space-y-2">{[0, 1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-12" />)}</div>
       ) : (
         <>
-          {bookedSlots === 0 ? (
-            <EmptyState title={`Nothing booked ${date === today ? 'today' : `on ${fmtDate(date, { weekday: 'long' })}`} yet`}>
-              Tap a free slot below to add a walk-in or phone booking. Players can ask for a slot at{' '}
-              <Link href={`/v/${venue.code}`} className="font-mono underline underline-offset-4">/v/{venue.code}</Link>.
-            </EmptyState>
+          {!data.requests.length && data.bookings.every((b) => DEAD.includes(b.status)) ? (
+            date < today ? (
+              <EmptyState title={`Nothing was booked on ${fmtDate(date, { weekday: 'long' })}`}>Pick another day above to see its bookings.</EmptyState>
+            ) : (
+              <EmptyState title={`Nothing booked ${date === today ? 'today' : `on ${fmtDate(date, { weekday: 'long' })}`} yet`}>
+                Tap a free slot below to add a walk-in or phone booking. Players can ask for a slot at{' '}
+                <Link href={`/v/${venue.code}`} className="font-mono underline underline-offset-4">/v/{venue.code}</Link>.
+              </EmptyState>
+            )
           ) : null}
           {courts.length > 1 ? (
             <div className="scrollbar-none -mx-4 flex gap-1.5 overflow-x-auto px-4 md:hidden" role="tablist" aria-label="Court">
@@ -391,5 +398,5 @@ function Timeline({ venue, date, courtId, intervals, bookings, now, onFree, onBo
       <span className="tnum">{freeTotal} free {freeTotal === 1 ? 'slot' : 'slots'} left</span>
     </p>,
   );
-  return <div className="space-y-1">{rows.length ? rows : <EmptyState title="Closed that day">No court is open on this date, so there is nothing to book. Opening hours are in Manage.</EmptyState>}</div>;
+  return <div className="space-y-1">{rows}</div>;
 }

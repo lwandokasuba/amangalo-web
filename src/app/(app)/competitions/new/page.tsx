@@ -5,5 +5,9 @@ import { createFlowProps, type CreateSearchParams } from '@/components/create/pa
 export const metadata: Metadata = { title: 'Create a competition', robots: { index: false } };
 
 export default function NewCompetitionPage({ searchParams }: { searchParams: CreateSearchParams }) {
-  return <CreateFlow {...createFlowProps(searchParams)} />;
+  return (
+    <div data-route-form="competition">
+      <CreateFlow {...createFlowProps(searchParams)} />
+    </div>
+  );
 }

@@ -120,6 +120,15 @@
   }
 }
 
+/* A form opened in place (RouteForm, page mode) replaces the page it was opened from. */
+#main:has(> [data-intercepted]) > :not([data-intercepted]) {
+  display: none;
+}
+/* Its heading takes focus so screen readers start there; that is not a control, so no ring. */
+[data-intercepted] h1[tabindex='-1']:focus {
+  outline: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

@@ -1,14 +1,15 @@
 /* Copies the demo data that `npm run seed` made in the emulators to a real
  * Firebase project, owned by an existing account, and takes it out again.
  *
- *   node --env-file=.env.local scripts/demo-data.mjs export            # emulators → demo-data.json
+ *   npm run demo-data:export                                           # emulators → demo-data.json
  *   node scripts/demo-data.mjs push   --project amangalo-app --email you@example.com
  *   node scripts/demo-data.mjs delete --project amangalo-app
  *
  * push and delete use your gcloud application-default credentials.
  *
- * export reads every competition and venue tree, the slug and code lookups,
- * the demo accounts' follows and the Realtime Database mirrors. push swaps the
+ * export reads the demo accounts' competition and venue trees, the slug and
+ * code lookups that point at them, their follows and their Realtime Database
+ * mirrors. push swaps the
  * demo accounts' uids for the given account's uid, creates each document
  * (it never overwrites one that exists) and writes demo-manifest.json, the
  * list of everything it added. delete removes every listed competition and
@@ -24,8 +25,6 @@ const DUMP = new URL('../demo-data.json', import.meta.url);
 const MANIFEST = new URL('../demo-manifest.json', import.meta.url);
 const DEMO_EMAILS = ['demo@amangalo.test', 'player@amangalo.test'];
 const DEMO_NAMES = ['Chipo Mwansa', 'Musonda Kaunda'];
-const COLLECTIONS = ['competitions', 'slugs', 'joinCodes', 'venues', 'venueSlugs', 'venueCodes', 'bookingCodes'];
-const RTDB_ROOTS = ['competitionAdmins', 'live', 'venueLive'];
 
 const [cmd, ...rest] = process.argv.slice(2);
 const arg = (name) => {
@@ -47,10 +46,30 @@ async function exportDump() {
   const db = getFirestore();
   const uids = await Promise.all(DEMO_EMAILS.map(async (e) => (await getAuth().getUserByEmail(e)).uid));
   const docs = {};
-  for (const c of COLLECTIONS) await walk(db.collection(c), docs);
+  // Only what the demo accounts own: the emulators may hold other test data.
+  const owned = async (col) => (await db.collection(col).where('ownerId', 'in', uids).get()).docs;
+  const comps = await owned('competitions');
+  const venues = await owned('venues');
+  for (const d of [...comps, ...venues]) {
+    docs[d.ref.path] = d.data();
+    for (const sub of await d.ref.listCollections()) await walk(sub, docs);
+  }
+  const compIds = comps.map((d) => d.id);
+  const venueIds = venues.map((d) => d.id);
+  const lookups = [['slugs', 'competitionId', compIds], ['joinCodes', 'competitionId', compIds],
+    ['venueSlugs', 'venueId', venueIds], ['venueCodes', 'venueId', venueIds], ['bookingCodes', 'venueId', venueIds]];
+  for (const [col, field, ids] of lookups) {
+    for (const part of chunks(ids)) for (const d of (await db.collection(col).where(field, 'in', part).get()).docs) docs[d.ref.path] = d.data();
+  }
   for (const uid of uids) await walk(db.collection('users').doc(uid).collection('follows'), docs);
   const rtdb = {};
-  for (const root of RTDB_ROOTS) rtdb[root] = (await getDatabase().ref(root).get()).val() ?? {};
+  for (const [root, ids] of [['competitionAdmins', compIds], ['live', compIds], ['venueLive', venueIds]]) {
+    rtdb[root] = {};
+    for (const id of ids) {
+      const value = (await getDatabase().ref(`${root}/${id}`).get()).val();
+      if (value != null) rtdb[root][id] = value;
+    }
+  }
   writeFileSync(DUMP, JSON.stringify({ uids, docs, rtdb }));
   console.log(`Exported ${Object.keys(docs).length} documents to demo-data.json`);
 }
@@ -92,7 +111,9 @@ async function push() {
   }
   for (const [root, tree] of Object.entries(rtdb)) {
     for (const [key, value] of Object.entries(tree)) {
-      await getDatabase().ref(`${root}/${key}`).set(value);
+      // Ids are new random ones, so these keys are free; refuse rather than replace.
+      const { committed } = await getDatabase().ref(`${root}/${key}`).transaction((cur) => (cur === null ? value : undefined));
+      if (!committed) throw new Error(`${root}/${key} already exists`);
       manifest.rtdb.push(`${root}/${key}`);
     }
   }
