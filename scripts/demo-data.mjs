@@ -11,7 +11,9 @@
  * the demo accounts' follows and the Realtime Database mirrors. push swaps the
  * demo accounts' uids for the given account's uid, creates each document
  * (it never overwrites one that exists) and writes demo-manifest.json, the
- * list of everything it added. delete removes exactly what that list names. */
+ * list of everything it added. delete removes every listed competition and
+ * venue with everything under it (including what was added since), and the
+ * lookups, invites and follows that point at them. */
 import { existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
@@ -102,16 +104,50 @@ async function remove() {
   const manifest = JSON.parse(readFileSync(MANIFEST, 'utf8'));
   if (manifest.projectId !== prodApp()) throw new Error(`demo-manifest.json is for ${manifest.projectId}`);
   const db = getFirestore();
-  // Deepest first, so a parent goes after its subcollections.
-  const paths = [...manifest.docs].sort((a, b) => b.split('/').length - a.split('/').length);
-  for (let i = 0; i < paths.length; i += 400) {
-    const batch = db.batch();
-    for (const p of paths.slice(i, i + 400)) batch.delete(db.doc(p));
-    await batch.commit();
+  const rtdb = getDatabase();
+  const roots = (col) => manifest.docs.filter((p) => p.split('/').length === 2 && p.startsWith(`${col}/`)).map((p) => p.split('/')[1]);
+  const compIds = roots('competitions');
+  const venueIds = roots('venues');
+
+  // Lookups and invites that point at a demo competition or venue, including
+  // ones made after the push (new bookings, invites, other people's follows).
+  const refs = new Map();
+  const sweep = async (query) => (await query.get()).docs.forEach((d) => refs.set(d.ref.path, d.ref));
+  for (const ids of chunks(compIds)) {
+    await sweep(db.collection('slugs').where('competitionId', 'in', ids));
+    await sweep(db.collection('joinCodes').where('competitionId', 'in', ids));
+    await sweep(db.collection('adminInvites').where('competitionId', 'in', ids));
   }
-  for (const p of manifest.rtdb) await getDatabase().ref(p).remove();
+  for (const ids of chunks(venueIds)) {
+    await sweep(db.collection('bookingCodes').where('venueId', 'in', ids));
+    await sweep(db.collection('venueInvites').where('venueId', 'in', ids));
+  }
+  for (const p of manifest.docs) if (!p.startsWith('competitions/') && !p.startsWith('venues/')) refs.set(p, db.doc(p));
+  // Follows live at users/{uid}/follows/{competitionId}. A collection-group
+  // query would need an index the project may not have, so walk the users.
+  for (const user of await db.collection('users').listDocuments()) {
+    for (const id of compIds) refs.set(`${user.path}/follows/${id}`, user.collection('follows').doc(id));
+  }
+  for (const ref of refs.values()) await ref.delete();
+
+  // Each competition and venue goes with everything under it.
+  for (const id of compIds) await db.recursiveDelete(db.collection('competitions').doc(id));
+  for (const id of venueIds) {
+    await db.recursiveDelete(db.collection('venues').doc(id));
+    await db.collection('venueSecrets').doc(id).delete();
+  }
+  for (const id of compIds) for (const root of ['competitionAdmins', 'live', 'presence']) await rtdb.ref(`${root}/${id}`).remove();
+  for (const id of venueIds) await rtdb.ref(`venueLive/${id}`).remove();
+
   unlinkSync(MANIFEST);
-  console.log(`Removed ${paths.length} documents and ${manifest.rtdb.length} live entries from ${manifest.projectId}.`);
+  console.log(`Removed ${compIds.length} competitions, ${venueIds.length} venues and their lookups from ${manifest.projectId}.`);
+}
+
+/** Firestore `in` filters take at most 30 values. */
+function chunks(list, size = 30) {
+  const out = [];
+  for (let i = 0; i < list.length; i += size) out.push(list.slice(i, i + size));
+  return out;
 }
 
 const commands = { export: exportDump, push, delete: remove };
