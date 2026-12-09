@@ -30,12 +30,3 @@ export function TemplateIcon({ icon }: { icon: Template['icon'] }) {
   }
 }
 
-export function Logo({ className }: { className?: string }) {
-  // Amangalo mark: a gold bracket glyph. Original artwork, inline SVG (no image request).
-  return (
-    <svg viewBox="0 0 24 24" width="20" height="20" className={className} aria-hidden>
-      <rect width="24" height="24" rx="6" fill="var(--accent)" />
-      <path d="M6 7h4v4h4M6 17h4v-4M14 11v2h4" stroke="var(--accent-fg)" strokeWidth="1.8" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}

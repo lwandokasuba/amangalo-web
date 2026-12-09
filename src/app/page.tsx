@@ -81,7 +81,7 @@ export default async function HomePage() {
           <HeroBackdrop />
           <div className="relative grid gap-8 lg:grid-cols-[1fr_360px] lg:items-center">
             <div className="space-y-5">
-              <p className="text-2xs font-medium uppercase tracking-wide text-accent-text">Made in Zambia · Free to use</p>
+              <p className="text-2xs font-medium uppercase tracking-wide text-accent-text">Amangalo · Made in Zambia · Free to use</p>
               <h1 id="hero-title" className="text-2xl font-semibold">Leagues, live scores and court bookings in one place.</h1>
               <p className="max-w-md text-md text-fg-2">
                 Run your league or tournament from your phone, follow scores as they happen, and book a futsal or basketball court near you. No app to install, light on data.
@@ -216,7 +216,7 @@ export default async function HomePage() {
 
       <footer className="mt-12 flex flex-col gap-4 border-t border-border pt-6 text-sm text-fg-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <Wordmark className="text-fg" />
+          <Wordmark className="h-6 text-fg" />
           <p className="mt-1 text-xs text-fg-3">Leagues and court bookings · Made in Zambia</p>
         </div>
         <nav aria-label="Footer" className="flex flex-wrap gap-x-4 gap-y-2">
