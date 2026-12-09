@@ -1,0 +1,19 @@
+# Deploys Firestore + Realtime Database rules and indexes on merge to main.
+# The web app itself is deployed by Firebase App Hosting (connected to this repo).
+name: Deploy Firebase rules on merge
+'on':
+  push:
+    branches: [main]
+    paths: [firestore.rules, firestore.indexes.json, database.rules.json, firebase.json]
+jobs:
+  deploy_rules:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: echo '${{ secrets.FIREBASE_SERVICE_ACCOUNT_AMANGALO_APP }}' > "$RUNNER_TEMP/sa.json"
+      - run: npx firebase-tools@13 deploy --only firestore,database --project amangalo-app --non-interactive
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/sa.json

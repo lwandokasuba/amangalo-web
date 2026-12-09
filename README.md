@@ -1,46 +1,134 @@
-# Getting Started with Create React App
+# Amangalo
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+Leagues, knockouts and leaderboards your whole WhatsApp group can follow. Built for Zambia first (low-end Android, metered data) and usable anywhere.
 
-## Available Scripts
+- **Four formats:** league (round-robin), knockout (single elimination with byes and optional third place), double elimination (with grand-final reset), and score leaderboards (best or total, highest or lowest wins).
+- **No account wall:** create a competition, paste names and enter scores as a guest (Firebase anonymous auth). Add Google or email later to keep everything.
+- **Share-first:** short links (`/c/CODE`), a 6-character join code, QR, WhatsApp share, "copy table as text" and per-competition link-preview images.
+- **Players report results:** the opponent confirms or disputes; results are accepted automatically after 24 h; organizers settle disputes. Every result shows who entered it.
+- **Live scoring:** organizers tap +/− and spectators see the score change instantly (Realtime Database).
+- **Light on data:** server-rendered pages, no Firebase SDK on first load, an offline-capable PWA, and Lite mode (auto-on with the phone's data saver).
+- **Linear-style UI:** neutral layers, hairline borders, ⌘K command menu and keyboard shortcuts on desktop. Light and dark themes.
 
-In the project directory, you can run:
+## Venues: court booking
 
-### `npm start`
+For futsal and basketball courts, sports centres, pool halls and gaming lounges that rent space by the hour.
 
-Runs the app in the development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in the browser.
+- **Operators** list a venue in under a minute at `/venues/new` with courts, a price per hour and opening hours. Everything else is managed under `/venues/[slug]/manage`:
+  - peak and weekend price rules, per court or for all courts
+  - closed dates and 30- or 60-minute slots
+  - request or instant booking, hold time, advance window and free-cancellation cutoff
+  - deposits, as a percentage or a fixed amount
+  - a staff team with owner, manager and staff roles, invited by link
+  - a printable QR poster linking to `/v/CODE`
+- **The desk** (`/venues/[slug]/desk`) is the day timeline per court:
+  - a request queue with holds that count down
+  - three-tap walk-in and phone bookings
+  - mark paid (cash, MTN or Airtel reference) or send a MoMo payment request
+  - check-in, no-show, **move** (any day, court, time or length; the price follows the new slot, payments stay) and **swap** two bookings in one step
+  - **regular bookings** (the Regulars button): a team's weekly night or a company's staff games, on one or more weekdays for up to 26 weeks. Each regular booking has its sessions, total, paid and owed. Staff can record one payment for the block (it pays sessions oldest first), change the time, court or day from any session on (clashes stay put and are listed), extend, or end it
+  - **Block time**, which lists affected bookings, cancels them and gives one WhatsApp button per customer
+  - a running total of booked slots, money expected and money collected
+- **Players** open the venue page and see a live availability grid with prices. They request a slot with only a name and phone (no account), then get a booking link at `/b/…` with live status, deposit payment, `.ics` export, team sharing and self-cancellation before the cutoff. Before the same cutoff they can **change the time** to any free slot of the same length, or **swap with another team**: enter the other team's booking ref, and the other team accepts from its own link. Both slots trade in one transaction and each team keeps what it paid.
+- **Competitions at venues:** in a competition's Manage → Venue tab, choose days, a time window, courts, match length and rest. Preview, then schedule. Fixtures are placed into free court slots without double-booking a court or a team, and knockout rounds come after their feeder matches. They then show on the venue desk and block those slots publicly.
+- **Leagues in teams' own slots:** link a team's regular booking to a league team (Regulars → League team), then tick **Play in teams' regular slots first** when scheduling. Each match goes into the home team's slot, then the away team's, then another league team's slot, and two back-to-back slots on one court join up for a longer match. The match moves when its booking moves. If the booking is cancelled, or one of two joined slots changes, the match goes back to unscheduled and the other team keeps its slot.
+- **No double bookings:** each venue-day has one lock document (`venues/{id}/days/{YYYYMMDD}`). Every booking change runs in a Firestore transaction that re-checks overlaps. Request IDs make retries idempotent, and creating a booking is never queued offline.
+- **Privacy:** customer names and phones live in `bookings`, which no client can read under the security rules. The public grid returns only slot state and price. A daily cron removes phone numbers 12 months after the booking.
 
-The page will reload if you make edits.\
-You will also see any lint errors in the console.
+### Deposits by mobile money
 
-### `npm test`
+Each venue connects **its own** [pawaPay](https://docs.pawapay.io) merchant account (MTN `MTN_MOMO_ZMB`, Airtel `AIRTEL_OAPI_ZMB`, Zamtel `ZAMTEL_ZMB`). Deposits settle directly to the venue; Amangalo never holds funds and takes no commission.
 
-Launches the test runner in the interactive watch mode.\
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
+- Credentials are encrypted at rest (AES-256-GCM) with `PAYMENT_CREDENTIALS_KEY` and stored in the server-only `venueSecrets` collection.
+- **Flow:** the player taps Pay. The server calls `POST /v2/deposits`, and the phone receives a PIN prompt. The page polls the server, which checks `GET /v2/deposits/{id}`. pawaPay's callback goes to `/api/payments/webhook/pawapay?v={venueId}`. The outcome is always re-read from pawaPay's API, so a forged callback cannot confirm a booking.
+- Without a connected account, players see the venue's own MoMo number and reference code, and staff mark the booking paid.
+- **Lenco** was evaluated, but its public API reference documents no mobile-money collection endpoint, so it is not integrated.
+- For development and e2e, `PAYMENTS_FAKE=1` enables a "Test payments" provider with signed webhooks.
 
-### `npm run build`
+**Before going live with deposits:**
+- Each venue completes pawaPay's KYC itself.
+- Confirm with counsel that collection into the merchant's own account needs no payment-system licence for Amangalo.
+- Register Amangalo as a data controller with Zambia's Data Protection Commissioner (Data Protection Act 2021).
 
-Builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
+Schedule `GET /api/cron/venues` (header `Authorization: Bearer $CRON_SECRET`) every 15 minutes. It expires unpaid holds, completes past bookings, reconciles pending payments and deletes old phone numbers.
 
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
+## Stack
 
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
+| Layer | Choice |
+| --- | --- |
+| App | Next.js 14 App Router, TypeScript, React Server Components |
+| UI | Tailwind CSS (tokens in `src/app/globals.css`), Radix primitives, `cmdk`, `lucide-react` |
+| Auth | Firebase Auth: anonymous, Google, email/password |
+| Data | Cloud Firestore (source of truth), Firebase Realtime Database (live scores, presence, refresh signal) |
+| Server | Route handlers in `src/app/api/**` using the Firebase Admin SDK; all Firestore writes are server-side and transactional |
+| Tests | Vitest (format engine, contrast), `@firebase/rules-unit-testing`, Playwright end-to-end (`e2e/run.cjs`) |
 
-### `npm run eject`
+### Layout
 
-**Note: this is a one-way operation. Once you `eject`, you can’t go back!**
+```
+src/
+  app/                 pages, API routes, OG images, manifest
+  components/          ui/ (primitives), shell/, competition/, manage/, create/, auth/, home/
+  lib/formats/         pure format engine: round robin, brackets, leaderboard, name parsing
+  lib/client/          browser-only: lazy Firebase, session, API client, offline outbox
+  server/              Admin SDK, auth, repo (cached reads), service (mutations)
+firestore.rules, database.rules.json, firestore.indexes.json
+public/sw.js           service worker (offline shell + last 10 competitions)
+```
 
-If you aren’t satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
+## Local development
 
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you’re on your own.
+Requirements: Node 20+, Java 11+ (for the Firebase emulators).
 
-You don’t have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn’t feel obligated to use this feature. However we understand that this tool wouldn’t be useful if you couldn’t customize it when you are ready for it.
+```bash
+npm install
+cp .env.example .env.local      # then uncomment the emulator lines
+npm run emulators                # auth, firestore, database on 127.0.0.1
+npm run dev                      # http://localhost:3000
+```
 
-## Learn More
+With `NEXT_PUBLIC_USE_EMULATORS=1` the browser talks to the emulators, and the `*_EMULATOR_HOST` variables point the Admin SDK at them. No real Firebase project or credentials are needed locally.
 
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
+### Scripts
 
-To learn React, check out the [React documentation](https://reactjs.org/).
+| Command | What it does |
+| --- | --- |
+| `npm test` | Unit tests: format engine, name parsing, WCAG contrast of the theme tokens |
+| `npm run test:rules` | Security-rules tests (starts the emulators itself) |
+| `npm run e2e` | Playwright flows against a running `next start` with emulators (and `PAYMENTS_FAKE=1`). Competitions: create, share, live scores, knockout to champion, leaderboard, join/report/confirm/dispute, account linking, Lite mode, themes, offline, OG image. Venues: create venue, deposit and payments setup, walk-in, concurrent double-booking (one 201, one 409), player request, accept, MoMo deposit, signed/forged webhook, hold expiry via cron, power-cut block, fixture auto-scheduling. Flexible bookings (`e2e/flexible.cjs`): 26-week company bookings, block payments, moving a whole series, player reschedule, staff and team-to-team swaps, league matches in teams' slots. Screenshots go to `e2e/screenshots/` |
+| `npm run lint` / `npm run typecheck` | ESLint (`next/core-web-vitals`) and `tsc` |
+| `npm run analyze` | Production build with the bundle analyzer |
+
+## Configuration
+
+See `.env.example`.
+
+| Variable | Where | Notes |
+| --- | --- | --- |
+| `NEXT_PUBLIC_FIREBASE_API_KEY`, `_AUTH_DOMAIN`, `_PROJECT_ID`, `_DATABASE_URL`, `_APP_ID` | client + server | Firebase web config |
+| `FIREBASE_SERVICE_ACCOUNT` | server | Service-account JSON on one line. Not needed on App Hosting (uses default credentials) |
+| `CRON_SECRET` | server | Bearer token for `/api/cron/auto-accept` |
+| `NEXT_PUBLIC_SITE_URL` | optional | Absolute origin for metadata |
+
+## Deploying (Firebase App Hosting)
+
+1. In the Firebase console for `amangalo-app`:
+   - Enable **Authentication** providers: Anonymous, Google, Email/Password. Add your domain to the authorised domains.
+   - Create the **Realtime Database** (default instance) and **Firestore** (native mode).
+2. Deploy rules and indexes: `npx firebase-tools deploy --only firestore,database`. This also runs automatically on merge via `.github/workflows/firebase-rules-merge.yml`.
+3. Create an App Hosting backend connected to this repository. `apphosting.yaml` configures it; add the `firebase-api-key`, `cron-secret` and `payment-credentials-key` secrets with `firebase apphosting:secrets:set`, then `firebase apphosting:secrets:grantaccess` for the backend. Set `NEXT_PUBLIC_SITE_URL` in `apphosting.yaml` to the backend's URL (or your custom domain).
+4. Create a daily Cloud Scheduler job:
+   `GET https://<your-domain>/api/cron/auto-accept` with header `Authorization: Bearer <CRON_SECRET>`.
+   It accepts reported results whose 24 h confirmation window has passed. Pages also do this lazily when viewed.
+
+`.github/workflows/ci.yml` runs lint, typecheck, unit tests, rules tests and a production build on every pull request.
+
+## How data flows
+
+- Public pages read Firestore with the Admin SDK and are cached per competition (`unstable_cache` tags). Every write calls `revalidateTag` and bumps `/live/{id}/version` in the Realtime Database.
+- While a competition is running (and the tab is visible and Lite mode is off), the page holds one RTDB listener. A version change triggers a lightweight server refresh, and live match scores stream directly.
+- Firestore rules allow public reads of competitions and matches and **deny all client writes**. Participants (which hold claim-token hashes), join codes, invites and rate limits are server-only. RTDB rules let only organizers (mirrored at `/competitionAdmins`) update a live score the server opened.
+
+## Not in this version
+
+Planned next: web push, player profiles, seasons, Bemba and Nyanja translations, photo evidence for disputes, groups-to-knockout and Swiss formats, TV mode. Mobile-money entry fees wait on legal advice (Zambian Pools Act and payment-system rules). For now the app only displays the fee, and organizers tick payments off by hand.

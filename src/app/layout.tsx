@@ -1,0 +1,47 @@
+import type { Metadata, Viewport } from 'next';
+import { Inter } from 'next/font/google';
+import { AppShell } from '@/components/shell/AppShell';
+import './globals.css';
+
+const inter = Inter({
+  subsets: ['latin'],
+  display: 'swap',
+  preload: false, // never spend a phone's data on the font before content
+  variable: '--font-inter',
+});
+
+export const metadata: Metadata = {
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000'),
+  title: { default: 'Amangalo · Leagues and court bookings', template: '%s · Amangalo' },
+  description: 'Leagues and court bookings. Run your league, knockout or leaderboard from your phone, and book courts at venues near you. Tables, brackets and scores your whole WhatsApp group can follow. Free.',
+  applicationName: 'Amangalo',
+  manifest: '/manifest.webmanifest',
+  appleWebApp: { capable: true, title: 'Amangalo', statusBarStyle: 'black-translucent' },
+  formatDetection: { telephone: false },
+};
+
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
+  themeColor: [
+    { media: '(prefers-color-scheme: dark)', color: '#0b0b0c' },
+    { media: '(prefers-color-scheme: light)', color: '#fcfcfd' },
+  ],
+};
+
+/** Runs before paint: theme (system/light/dark) and Lite mode (saves data). */
+const bootScript = `(function(){try{var d=document.documentElement,t=localStorage.getItem('ama.theme');t=t?JSON.parse(t):'system';d.dataset.theme=t==='system'?(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'):t;var l=localStorage.getItem('ama.lite');var c=navigator.connection;if(l==='true'||(l===null&&c&&c.saveData))d.dataset.lite='1'}catch(e){}})()`;
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en" data-theme="dark" className={inter.variable} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: bootScript }} />
+      </head>
+      <body>
+        <AppShell>{children}</AppShell>
+      </body>
+    </html>
+  );
+}
