@@ -12,7 +12,10 @@
     "test:rules": "firebase emulators:exec --only firestore,database --project demo-amangalo \"vitest run --config vitest.rules.config.ts\"",
     "emulators": "firebase emulators:start --only auth,firestore,database --project demo-amangalo",
     "e2e": "NODE_PATH=$(npm root -g) node e2e/run.cjs && NODE_PATH=$(npm root -g) node e2e/venues.cjs && NODE_PATH=$(npm root -g) node e2e/flexible.cjs",
-    "analyze": "ANALYZE=1 next build"
+    "analyze": "ANALYZE=1 next build",
+    "seed": "node --env-file=.env.local scripts/seed.mjs",
+    "demo-data": "node scripts/demo-data.mjs",
+    "demo-data:export": "node --env-file=.env.local scripts/demo-data.mjs export"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "^1.1.4",

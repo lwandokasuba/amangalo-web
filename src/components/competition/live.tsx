@@ -117,7 +117,7 @@ export function Ticker() {
   const latest = ticker[0];
   return (
     <p className="truncate text-xs text-fg-2" aria-live="polite">
-      <span className="mr-2 text-2xs font-medium uppercase text-live">Latest</span>
+      <span className="mr-2 text-xs font-medium text-live">Latest</span>
       {latest.name} posted <span className="font-medium text-fg tnum">{latest.value}</span>
     </p>
   );

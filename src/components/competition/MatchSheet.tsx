@@ -9,7 +9,7 @@ import { Field, Input, Textarea } from '@/components/ui/field';
 import { Notice } from '@/components/ui/notice';
 import { MatchStatusDot } from '@/components/ui/status';
 import { Sheet } from '@/components/ui/sheet';
-import { api, ApiError, QueuedError, track } from '@/lib/client/api';
+import { api, ApiError, QueuedError, track, errorMessage } from '@/lib/client/api';
 import { realtimeDb } from '@/lib/client/firebase';
 import { useSession } from '@/lib/client/hooks';
 import { cn } from '@/lib/cn';
@@ -136,7 +136,7 @@ export function MatchPanel({ data, onDone }: { data: MatchSheetData; onDone: () 
         setInfo(err.message);
         if (close) setTimeout(onDone, 1200);
       } else {
-        setError(err instanceof ApiError ? err.message : 'Something went wrong. Try again.');
+        setError(errorMessage(err));
       }
     } finally {
       setBusy(null);

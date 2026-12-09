@@ -6,6 +6,8 @@ import { Minus, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Field, Input } from '@/components/ui/field';
 import { Notice } from '@/components/ui/notice';
+import { RouteForm } from '@/components/ui/route-form';
+import { SHEET_STICKY_FOOTER } from '@/components/ui/sheet';
 import { api, ApiError, track } from '@/lib/client/api';
 import { cn } from '@/lib/cn';
 import { SPORT_LABEL, type Sport } from '@/lib/venues/types';
@@ -18,8 +20,19 @@ const PRESETS = {
 
 const SPORT_CHOICES: Sport[] = ['futsal', 'football', 'basketball', 'netball', 'volleyball', 'tennis', 'padel', 'pool', 'gaming'];
 
-/** One screen, sensible defaults: a venue in under a minute. Everything else lives in Manage. */
-export function NewVenueForm() {
+const TITLE = 'List your venue';
+const LEDE = 'Show your free slots, take requests and stop double bookings. Free.';
+
+/** Opened from inside the app: a page on desktop, a sheet over the page you were on elsewhere. */
+export function NewVenueRouteForm() {
+  return <RouteForm id="venue" title={TITLE} description={LEDE}>{(mode) => <NewVenueForm inSheet={mode === 'sheet'} />}</RouteForm>;
+}
+
+/**
+ * One screen, sensible defaults: a venue in under a minute. Everything else lives in Manage.
+ * `inSheet`: inside a sheet, which shows the title and keeps the button in reach.
+ */
+export function NewVenueForm({ inSheet = false }: { inSheet?: boolean }) {
   const router = useRouter();
   const [name, setName] = useState('');
   const [area, setArea] = useState('');
@@ -56,11 +69,13 @@ export function NewVenueForm() {
   };
 
   return (
-    <form onSubmit={submit} className="mx-auto max-w-[560px] space-y-5">
-      <div>
-        <h1 className="text-xl font-semibold">List your venue</h1>
-        <p className="mt-1 text-sm text-fg-2">Show your free slots, take requests and stop double bookings. Free.</p>
-      </div>
+    <form onSubmit={submit} className={cn('space-y-5', !inSheet && 'mx-auto max-w-[560px]')}>
+      {inSheet ? null : (
+        <div>
+          <h1 className="text-xl font-semibold">{TITLE}</h1>
+          <p className="mt-1 text-sm text-fg-2">{LEDE}</p>
+        </div>
+      )}
       <Field label="Venue name" htmlFor="vn"><Input id="vn" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} placeholder="East Park Futsal" autoFocus /></Field>
       <Field label="Area" htmlFor="va"><Input id="va" value={area} onChange={(e) => setArea(e.target.value)} maxLength={60} placeholder="East Park Mall, Lusaka" /></Field>
       <fieldset>
@@ -98,8 +113,11 @@ export function NewVenueForm() {
       </fieldset>
       <Field label="WhatsApp number for bookings" htmlFor="vp" hint="Players use it to reach you. You can change it later."><Input id="vp" type="tel" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="097…" /></Field>
       {error ? <Notice tone="error">{error}</Notice> : null}
-      <Button type="submit" size="lg" className="w-full" loading={busy}>Create venue</Button>
-      <p className="text-xs text-fg-3">Peak prices, deposits, mobile-money payments and staff can be set up next.</p>
+      {/* In the phone sheet the button stays in reach while the form scrolls. */}
+      <div className={cn('space-y-2', inSheet && SHEET_STICKY_FOOTER)}>
+        <Button type="submit" size="lg" className="w-full" loading={busy}>Create venue</Button>
+        <p className="text-xs text-fg-3">Peak prices, deposits, mobile-money payments and staff can be set up next.</p>
+      </div>
     </form>
   );
 }

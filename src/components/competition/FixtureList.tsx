@@ -44,7 +44,7 @@ export function MatchRow({ m, slug, people, all }: { m: Match; slug: string; peo
           ) : hasScore && m.status !== 'bye' ? (
             <span className={cn('tnum', m.status !== 'confirmed' && 'text-fg-3')}>{m.homeScore}–{m.awayScore}</span>
           ) : m.status === 'bye' ? (
-            <span className="text-2xs uppercase text-fg-3">Bye</span>
+            <span className="text-xs text-fg-3">Bye</span>
           ) : m.scheduledAt ? (
             <LocalTime ms={m.scheduledAt} mode="time" className="text-xs font-normal text-fg-3" />
           ) : (
@@ -80,7 +80,7 @@ export function FixtureList({ matches, slug, people, filter }: {
         const done = list.filter((m) => m.status === 'confirmed' || m.status === 'bye').length;
         return (
           <section key={label} aria-label={label}>
-            <h3 className="sticky top-12 z-10 flex h-8 items-center justify-between border-b border-border bg-surface px-4 text-2xs font-medium uppercase text-fg-3 lg:top-0 lg:px-2">
+            <h3 className="section-title sticky top-12 z-10 flex h-8 items-center justify-between border-b border-border bg-surface px-4 lg:top-0 lg:px-2">
               <span>{label}</span>
               <span className="tnum">{done}/{list.length}</span>
             </h3>

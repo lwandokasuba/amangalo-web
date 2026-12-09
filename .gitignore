@@ -17,3 +17,5 @@ e2e/screenshots/
 
 # Hallmark render-check screenshots
 .hallmark/
+demo-data.json
+demo-manifest.json

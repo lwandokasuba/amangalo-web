@@ -65,7 +65,7 @@ export function SlotChooser({ venueId, dates, today, length, slotMinutes, curren
         const starts = freeStarts(c.slots, length, slotMinutes, own);
         return (
           <section key={c.courtId} aria-label={c.name}>
-            <h4 className="mb-1.5 text-2xs font-medium uppercase text-fg-3">{c.name}</h4>
+            <h4 className="section-title mb-1.5">{c.name}</h4>
             {starts.length ? (
               <div className="flex flex-wrap gap-1.5">
                 {starts.map((s) => {

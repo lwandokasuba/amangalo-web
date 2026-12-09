@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { CalendarDays, MapPin } from 'lucide-react';
-import { SectionTitle } from '@/components/ui/notice';
+import { Notice, SectionTitle } from '@/components/ui/notice';
 import { Pill } from '@/components/ui/status';
 import { api } from '@/lib/client/api';
 import { formatKwacha } from '@/lib/venues/pricing';
@@ -19,7 +19,9 @@ const row = 'flex min-h-12 items-center gap-3 border-b border-border px-4 last:b
 /** "Your venues" (desk shortcuts) and "My bookings" on the dashboard. */
 export function MyBookings() {
   const [data, setData] = useState<{ bookings: Item[]; venues: MyVenue[] } | null>(null);
-  useEffect(() => { api<{ bookings: Item[]; venues: MyVenue[] }>('/api/me/bookings').then(setData).catch(() => undefined); }, []);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => { api<{ bookings: Item[]; venues: MyVenue[] }>('/api/me/bookings').then(setData).catch(() => setFailed(true)); }, []);
+  if (failed) return <Notice tone="error">Couldn’t load your bookings and venues. Check your connection and reload.</Notice>;
   if (!data) return null;
   const now = Date.now();
   const upcoming = data.bookings.filter((b) => b.startAt >= now - 3 * 3600_000 && ['pending', 'awaiting_payment', 'confirmed'].includes(b.status)).sort((a, b) => a.startAt - b.startAt);

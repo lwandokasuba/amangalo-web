@@ -43,9 +43,10 @@ const config: Config = {
         DEFAULT: 'cubic-bezier(0.25,0.46,0.45,0.94)',
         sheet: 'cubic-bezier(0.16,1,0.3,1)',
       },
+      // Flat: nothing floats on a blur. Overlays separate with a hairline; focus is a solid ring.
       boxShadow: {
-        pop: '0 8px 24px rgba(0,0,0,0.4)',
-        glow: '0 0 0 3px rgba(229,165,10,0.18)',
+        pop: '0 0 0 1px var(--border-strong)',
+        glow: '0 0 0 1px var(--accent)',
       },
       keyframes: {
         flash: { '0%': { backgroundColor: 'var(--accent-soft)' }, '100%': { backgroundColor: 'transparent' } },

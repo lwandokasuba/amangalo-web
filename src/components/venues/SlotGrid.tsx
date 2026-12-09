@@ -8,7 +8,7 @@ import { formatKwacha } from '@/lib/venues/pricing';
 import { fmtMinutes } from '@/lib/venues/time';
 import type { SlotCell, Sport } from '@/lib/venues/types';
 import { SPORT_LABEL } from '@/lib/venues/types';
-import { Skeleton } from '@/components/ui/notice';
+import { EmptyState, Skeleton } from '@/components/ui/notice';
 import { useVenueLive } from './useVenueLive';
 
 export interface CourtSlots { courtId: string; name: string; sport: Sport; lit?: boolean; surface?: string; slots: SlotCell[] }
@@ -57,7 +57,7 @@ export function SlotPicker({ courts, selection, onTap, loading }: {
   const sports = [...new Set(courts.map((c) => c.sport))];
   const shown = sport === 'all' ? courts : courts.filter((c) => c.sport === sport);
   if (!shown.length || shown.every((c) => !c.slots.length)) {
-    return <p className="rounded-md border border-dashed border-border-strong p-6 text-sm text-fg-2">Closed that day. Try another day.</p>;
+    return <EmptyState title="Closed that day">No courts open on this date. Pick another day above.</EmptyState>;
   }
   const { past, groups } = buildRows(shown);
   const single = shown.length === 1;
@@ -107,7 +107,7 @@ export function SlotPicker({ courts, selection, onTap, loading }: {
                 {single ? <span className="text-fg-2 tnum">{fmtMinutes(s.start)}</span> : null}
                 <span className={cn('flex flex-col leading-tight', single && 'items-end')}>
                   <span className={cn('tnum', peak ? 'font-semibold' : 'font-medium')}>{formatKwacha(s.price)}</span>
-                  {peak ? <span className="text-[10px] font-medium uppercase tracking-wide text-accent-text">Peak</span> : null}
+                  {peak ? <span className="text-[10px] font-medium text-accent-text">Peak</span> : null}
                 </span>
               </>
             ) : !joinUp ? (
@@ -162,7 +162,7 @@ export function SlotPicker({ courts, selection, onTap, loading }: {
             const free = g.starts.reduce((n, t) => n + shown.filter((c) => cellOf(c, t)?.state === 'free').length, 0);
             return [
               <div key={`h-${g.period}`} className="contents">
-                <div className="col-span-full mt-2 flex h-7 items-end justify-between border-b border-border pb-1 text-2xs font-medium uppercase text-fg-3">
+                <div className="col-span-full mt-2 flex h-7 items-end justify-between border-b border-border pb-1 text-xs font-medium text-fg-3">
                   <span>{PERIOD_LABEL[g.period]}</span>
                   <span className="normal-case tracking-normal tnum">{free ? `${free} free` : 'Full'}</span>
                 </div>

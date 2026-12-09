@@ -12,7 +12,7 @@ import { Field, Input, Select, Textarea } from '@/components/ui/field';
 import { EmptyState, Notice } from '@/components/ui/notice';
 import { Sheet } from '@/components/ui/sheet';
 import { Switch } from '@/components/ui/switch';
-import { api, ApiError, track } from '@/lib/client/api';
+import { api, ApiError, track, errorMessage } from '@/lib/client/api';
 import { useRequiredSession } from '@/lib/client/hooks';
 import { cn } from '@/lib/cn';
 import { parseNames } from '@/lib/formats';
@@ -32,7 +32,7 @@ function useAction() {
       router.refresh();
       return r;
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Something went wrong. Try again.');
+      setError(errorMessage(err));
       return undefined;
     } finally {
       setBusy(null);
@@ -91,20 +91,20 @@ export function ManageClient({ competition: c, participants, counts, share, open
           <Tabs.Trigger value="admins" className={tab}>Organizers</Tabs.Trigger>
         </Tabs.List>
 
-        <Tabs.Content value="attention" className="pt-4 outline-none">
+        <Tabs.Content value="attention" className="pt-4">
           {attention ?? <EmptyState title="All clear.">No disputes or results waiting. Upcoming matches show here.</EmptyState>}
           <p className="mt-3 text-xs text-fg-3">Tap a match to enter or confirm its result. Press E on a selected row on desktop.</p>
         </Tabs.Content>
-        <Tabs.Content value="participants" className="pt-4 outline-none">
+        <Tabs.Content value="participants" className="pt-4">
           <ParticipantsPanel c={c} participants={participants} />
         </Tabs.Content>
-        <Tabs.Content value="venue" className="pt-4 outline-none">
+        <Tabs.Content value="venue" className="pt-4">
           <VenueScheduler competitionId={c.id} venueId={c.venueId ?? null} venueName={c.venueName ?? null} started={c.status === 'active'} />
         </Tabs.Content>
-        <Tabs.Content value="settings" className="pt-4 outline-none">
+        <Tabs.Content value="settings" className="pt-4">
           <SettingsPanel c={c} owner={owner} />
         </Tabs.Content>
-        <Tabs.Content value="admins" className="pt-4 outline-none">
+        <Tabs.Content value="admins" className="pt-4">
           <AdminsPanel c={c} owner={owner} myUid={user!.uid} />
         </Tabs.Content>
       </Tabs.Root>
@@ -168,7 +168,7 @@ function ParticipantsPanel({ c, participants }: { c: Comp; participants: Partici
 
       {pending.length ? (
         <section>
-          <h2 className="mb-2 text-2xs font-medium uppercase text-fg-3">Waiting for approval</h2>
+          <h2 className="section-title mb-2">Waiting for approval</h2>
           <ul className="-mx-4 border-y border-border lg:mx-0 lg:rounded-md lg:border">
             {pending.map((p) => (
               <li key={p.id} className="flex min-h-12 items-center gap-2 border-b border-border px-4 last:border-0 lg:px-3">
@@ -182,7 +182,7 @@ function ParticipantsPanel({ c, participants }: { c: Comp; participants: Partici
       ) : null}
 
       <section>
-        <h2 className="mb-2 text-2xs font-medium uppercase text-fg-3">{c.status === 'draft' && c.format !== 'leaderboard' ? 'Seeding: top seeds get byes and meet late' : 'Participants'}</h2>
+        <h2 className="section-title mb-2">{c.status === 'draft' && c.format !== 'leaderboard' ? 'Seeding: top seeds get byes and meet late' : 'Participants'}</h2>
         {active.length ? (
           <ul className="-mx-4 border-y border-border lg:mx-0 lg:rounded-md lg:border">
             {active.map((p, i) => (
@@ -233,7 +233,7 @@ function ParticipantsPanel({ c, participants }: { c: Comp; participants: Partici
         <p className="text-xs text-fg-3">Players are locked once a {FORMAT_LABEL[c.format].toLowerCase()} starts. You can still rename them and copy claim links.</p>
       )}
 
-      <Sheet open={Boolean(rename)} onOpenChange={(v) => !v && setRename(null)} title="Rename" side="center">
+      <Sheet open={Boolean(rename)} onOpenChange={(v) => !v && setRename(null)} title="Rename">
         <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (rename && renameValue.trim()) void run('rename', async () => { await api(`/api/competitions/${c.id}/participants/${rename.id}`, { method: 'PATCH', body: { name: renameValue.trim() } }); setRename(null); }); }}>
           <Field label="Name" htmlFor="rename"><Input id="rename" value={renameValue} onChange={(e) => setRenameValue(e.target.value)} maxLength={40} autoFocus /></Field>
           <Button type="submit" className="w-full" loading={busy === 'rename'}>Save</Button>
@@ -289,7 +289,7 @@ function SettingsPanel({ c, owner }: { c: Comp; owner: boolean }) {
           <h2 className="font-medium">Delete competition</h2>
           <p className="mt-1 text-sm text-fg-2">Removes all fixtures, results and the public page. This can’t be undone.</p>
           <Button variant="danger" className="mt-3" onClick={() => setDeleteOpen(true)}><Trash2 size={16} strokeWidth={1.5} aria-hidden /> Delete</Button>
-          <Sheet open={deleteOpen} onOpenChange={setDeleteOpen} title="Delete competition" side="center">
+          <Sheet open={deleteOpen} onOpenChange={setDeleteOpen} title="Delete competition">
             <div className="space-y-3">
               <Field label={`Type “${c.name}” to confirm`} htmlFor="del-confirm">
                 <Input id="del-confirm" value={confirmDelete} onChange={(e) => setConfirmDelete(e.target.value)} autoComplete="off" />

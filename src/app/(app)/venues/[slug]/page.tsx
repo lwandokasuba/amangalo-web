@@ -6,7 +6,7 @@ import { JsonLd } from '@/components/seo/JsonLd';
 import { StaffLink } from '@/components/venues/StaffLink';
 import { HERO_VARIANTS, VenueHero, type HeroVariant } from '@/components/venues/VenueHero';
 import { VenueBooking } from '@/components/venues/VenueBooking';
-import { SectionTitle } from '@/components/ui/notice';
+import { EmptyState, SectionTitle } from '@/components/ui/notice';
 import { Pill } from '@/components/ui/status';
 import { FORMAT_LABEL } from '@/lib/models';
 import { upcomingDates, venueSlots } from '@/lib/venues/availability';
@@ -93,7 +93,7 @@ export default async function VenuePage({ params, searchParams }: Props) {
             initial={initial}
           />
         ) : (
-          <p className="rounded-md border border-dashed border-border-strong p-6 text-sm text-fg-2">This venue isn’t taking online bookings right now. Message them on WhatsApp.</p>
+          <EmptyState title="Not taking online bookings right now">{venue.whatsapp ? 'Message them on WhatsApp to ask about a court.' : 'Check back later, or ask at the venue.'}</EmptyState>
         )}
       </section>
 

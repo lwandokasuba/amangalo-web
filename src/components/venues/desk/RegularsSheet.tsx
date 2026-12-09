@@ -7,7 +7,7 @@ import { Field, Input, Select } from '@/components/ui/field';
 import { EmptyState, Notice, Skeleton } from '@/components/ui/notice';
 import { Pill } from '@/components/ui/status';
 import { Sheet } from '@/components/ui/sheet';
-import { api, ApiError, track } from '@/lib/client/api';
+import { api, ApiError, track, errorMessage } from '@/lib/client/api';
 import { cn } from '@/lib/cn';
 import { hoursFor } from '@/lib/venues/availability';
 import { formatKwacha } from '@/lib/venues/pricing';
@@ -103,7 +103,7 @@ function SeriesDetail({ venue, sid, onBack, onClose, onChanged, onOpenSession }:
       await load();
       onChanged();
     } catch (err) {
-      setMsg({ tone: 'error', text: err instanceof ApiError ? err.message : 'Something went wrong.' });
+      setMsg({ tone: 'error', text: errorMessage(err) });
     } finally {
       setBusy(false);
     }
@@ -126,9 +126,9 @@ function SeriesDetail({ venue, sid, onBack, onClose, onChanged, onOpenSession }:
       <div className="space-y-4">
         {onBack ? <button type="button" onClick={onBack} className="text-sm text-fg-3 underline underline-offset-4">← All regular bookings</button> : null}
         <dl className="grid grid-cols-3 divide-x divide-border rounded-md border border-border text-center">
-          <div className="px-2 py-2"><dt className="text-2xs uppercase text-fg-3">To come</dt><dd className="font-semibold tnum">{t.upcoming}<span className="text-xs font-normal text-fg-3">/{t.sessions}</span></dd></div>
-          <div className="px-2 py-2"><dt className="text-2xs uppercase text-fg-3">Paid</dt><dd className="font-semibold tnum">{formatKwacha(t.paid)}</dd></div>
-          <div className="px-2 py-2"><dt className="text-2xs uppercase text-fg-3">Owed</dt><dd className={cn('font-semibold tnum', t.owed > 0 && 'text-warning')}>{formatKwacha(t.owed)}</dd></div>
+          <div className="px-2 py-2"><dt className="text-xs text-fg-3">To come</dt><dd className="font-semibold tnum">{t.upcoming}<span className="text-xs font-normal text-fg-3">/{t.sessions}</span></dd></div>
+          <div className="px-2 py-2"><dt className="text-xs text-fg-3">Paid</dt><dd className="font-semibold tnum">{formatKwacha(t.paid)}</dd></div>
+          <div className="px-2 py-2"><dt className="text-xs text-fg-3">Owed</dt><dd className={cn('font-semibold tnum', t.owed > 0 && 'text-warning')}>{formatKwacha(t.owed)}</dd></div>
         </dl>
         {s.team ? (
           <p className="flex items-center gap-2 text-sm text-fg-2"><Trophy size={14} aria-hidden className="text-accent" /> {s.team.teamName} in {s.team.competitionName}: league matches can be played in these slots{t.hosting ? ` (${t.hosting} so far)` : ''}.</p>
@@ -156,7 +156,7 @@ function SeriesDetail({ venue, sid, onBack, onClose, onChanged, onOpenSession }:
         {msg ? <Notice tone={msg.tone}>{msg.text}</Notice> : null}
 
         <section>
-          <h3 className="mb-1 text-2xs font-medium uppercase text-fg-3">Sessions</h3>
+          <h3 className="section-title mb-1">Sessions</h3>
           <ul className="max-h-80 divide-y divide-border overflow-y-auto rounded-md border border-border text-sm">
             {d.sessions.filter((b) => ACTIVE.includes(b.status) || b.status === 'completed' || b.status === 'no_show').map((b) => {
               const st = STATUS_TEXT[b.status];

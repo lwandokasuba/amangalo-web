@@ -33,7 +33,7 @@ export function NextMatchCard({ competitionId, participants, matches }: {
     <Link href={mine.href} scroll={false} className="flex items-center gap-3 rounded-md border border-accent/50 bg-accent-soft px-3 py-3 hover:border-accent">
       <MatchStatusDot status={mine.status} />
       <div className="min-w-0 flex-1">
-        <p className="text-2xs font-medium uppercase text-fg-3">
+        <p className="text-xs font-medium text-fg-3">
           {mine.status === 'reported' ? 'Needs confirmation' : mine.status === 'live' ? 'Live now' : 'Your next match'} · {mine.label}
         </p>
         <p className="truncate font-medium">{mine.home} v {mine.away}</p>

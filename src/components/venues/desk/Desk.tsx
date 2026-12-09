@@ -3,7 +3,7 @@
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Ban, CalendarRange, Check, ExternalLink, Repeat, Settings2, Trophy, X } from 'lucide-react';
+import { Ban, Check, ExternalLink, Repeat, Settings2, Trophy, X } from 'lucide-react';
 import { Button, ButtonLink } from '@/components/ui/button';
 import { EmptyState, Notice, Skeleton } from '@/components/ui/notice';
 import { api, ApiError } from '@/lib/client/api';
@@ -13,7 +13,7 @@ import { liveIntervals } from '@/lib/venues/intervals';
 import { formatKwacha, rateAt } from '@/lib/venues/pricing';
 import { fmtDate, fmtMinutes, fmtRange, localToUtc } from '@/lib/venues/time';
 import { hoursFor } from '@/lib/venues/availability';
-import type { Interval } from '@/lib/venues/types';
+import { FREED_STATUSES, type Interval } from '@/lib/venues/types';
 import { DateStrip } from '../DateStrip';
 import { VenueThumb } from '../VenueHero';
 import { useVenueLive } from '../useVenueLive';
@@ -90,7 +90,7 @@ export function Desk({ venue, today, dates, welcome }: { venue: DeskVenue; today
         <div className="flex min-w-0 items-center gap-3">
           {venue.photos?.[0] ? <VenueThumb venueId={venue.id} photo={venue.photos[0]} fallback={null} size={40} /> : null}
           <div className="min-w-0">
-            <p className="text-2xs font-medium uppercase text-fg-3">Desk</p>
+            <p className="text-xs font-medium text-fg-3">Desk</p>
             <h1 className="truncate text-xl font-semibold">{venue.name}</h1>
           </div>
         </div>
@@ -111,8 +111,8 @@ export function Desk({ venue, today, dates, welcome }: { venue: DeskVenue; today
 
       {data?.requests.length ? (
         <section aria-label="Requests" className="rounded-md border border-accent/50">
-          <h2 className="flex h-9 items-center justify-between border-b border-border bg-accent-soft px-3 text-2xs font-medium uppercase text-fg-2">
-            <span>Requests ({data.requests.length})</span><span className="normal-case tracking-normal">Accept before the hold runs out</span>
+          <h2 className="flex h-9 items-center justify-between border-b border-border bg-accent-soft px-3 text-sm">
+            <span className="font-semibold">Requests ({data.requests.length})</span><span className="text-xs text-fg-2">Accept before the hold runs out</span>
           </h2>
           <ul>
             {data.requests.map((r) => <RequestRow key={r.id} r={r} venue={venue} now={now} onOpen={() => setOpen({ kind: 'booking', id: r.id })} onDone={load} />)}
@@ -136,6 +136,16 @@ export function Desk({ venue, today, dates, welcome }: { venue: DeskVenue; today
         <div className="space-y-2">{[0, 1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-12" />)}</div>
       ) : (
         <>
+          {!data.requests.length && data.bookings.every((b) => FREED_STATUSES.includes(b.status)) ? (
+            date < today ? (
+              <EmptyState title={`Nothing was booked on ${fmtDate(date, { weekday: 'long' })}`}>Pick another day above to see its bookings.</EmptyState>
+            ) : (
+              <EmptyState title={`Nothing booked ${date === today ? 'today' : `on ${fmtDate(date, { weekday: 'long' })}`} yet`}>
+                Tap a free slot below to add a walk-in or phone booking. Players can ask for a slot at{' '}
+                <Link href={`/v/${venue.code}`} className="font-mono underline underline-offset-4">/v/{venue.code}</Link>.
+              </EmptyState>
+            )
+          ) : null}
           {courts.length > 1 ? (
             <div className="scrollbar-none -mx-4 flex gap-1.5 overflow-x-auto px-4 md:hidden" role="tablist" aria-label="Court">
               {courts.map((c) => (
@@ -149,7 +159,7 @@ export function Desk({ venue, today, dates, welcome }: { venue: DeskVenue; today
           <div className="grid gap-3 md:grid-cols-[repeat(auto-fit,minmax(180px,1fr))]">
             {courts.map((c) => (
               <section key={c.id} aria-label={c.name} className={cn(c.id !== court && 'hidden md:block')}>
-                <h3 className="mb-2 hidden text-2xs font-medium uppercase text-fg-3 md:block">{c.name}</h3>
+                <h3 className="mb-2 hidden text-sm font-semibold md:block">{c.name}</h3>
                 <Timeline
                   key={`${c.id}-${date}`}
                   venue={venue}
@@ -187,7 +197,7 @@ export function Desk({ venue, today, dates, welcome }: { venue: DeskVenue; today
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="px-2 py-2">
-      <p className="text-2xs uppercase text-fg-3">{label}</p>
+      <p className="text-xs text-fg-3">{label}</p>
       <p className="text-md font-semibold tnum">{value}</p>
     </div>
   );
@@ -285,7 +295,10 @@ function Timeline({ venue, date, courtId, intervals, bookings, now, onFree, onBo
           style={{ minHeight: span * 48 - 4 }}
           className={cn(
             'flex w-full flex-col items-start justify-center rounded border px-3 py-1.5 text-left text-sm',
-            hit.k === 'booking' && 'border-border-strong bg-surface',
+            // Same key as the venue pitch: booked is solid, free is dashed, waiting on a deposit is hatched.
+            hit.k === 'booking' && (b?.status === 'awaiting_payment'
+              ? 'border-border-strong bg-[repeating-linear-gradient(135deg,var(--surface)_0_6px,var(--hover)_6px_12px)]'
+              : 'border-border-strong bg-surface'),
             hit.k === 'hold' && 'border-dashed border-accent/70 bg-[repeating-linear-gradient(135deg,transparent_0_6px,var(--accent-soft)_6px_12px)]',
             hit.k === 'block' && 'border-border bg-hover text-fg-2',
             hit.k === 'fixture' && 'cursor-default border-info/50 bg-info/10',
@@ -334,7 +347,7 @@ function Timeline({ venue, date, courtId, intervals, bookings, now, onFree, onBo
           className="flex h-11 w-full items-center justify-between rounded border border-dashed border-border px-3 text-sm text-fg-3 hover:border-accent hover:text-fg"
         >
           <span className="tnum">{fmtMinutes(r.start)}</span>
-          <span className="tnum">+ {formatKwacha(r.price)}{r.peak ? <span className="ml-1 text-[10px] font-medium uppercase text-accent-text">Peak</span> : null}</span>
+          <span className="tnum">+ {formatKwacha(r.price)}{r.peak ? <span className="ml-1 text-[10px] font-medium text-accent-text">Peak</span> : null}</span>
         </button>
       );
       if (run.length === 1 || open.has(start)) {
@@ -382,5 +395,5 @@ function Timeline({ venue, date, courtId, intervals, bookings, now, onFree, onBo
       <span className="tnum">{freeTotal} free {freeTotal === 1 ? 'slot' : 'slots'} left</span>
     </p>,
   );
-  return <div className="space-y-1">{rows.length ? rows : <p className="text-sm text-fg-3"><CalendarRange size={14} className="inline" /> No slots.</p>}</div>;
+  return <div className="space-y-1">{rows}</div>;
 }

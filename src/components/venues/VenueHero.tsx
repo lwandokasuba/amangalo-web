@@ -47,7 +47,7 @@ export function VenueHero({ venue, variant = 'auto', content, children }: {
   const cover = photos[0];
   if (!cover) {
     return (
-      <header className="hero-wash relative -mx-4 -mt-4 space-y-3 px-4 pb-2 pt-4 lg:-mx-8 lg:-mt-6 lg:px-8 lg:pt-6">
+      <header className="relative -mx-4 -mt-4 space-y-3 px-4 pb-2 pt-4 lg:-mx-8 lg:-mt-6 lg:px-8 lg:pt-6">
         <Crumbs items={content.crumbs} />
         <Details content={content} />
         {children}

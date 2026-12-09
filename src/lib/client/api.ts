@@ -10,6 +10,11 @@ export class ApiError extends Error {
   }
 }
 
+/** What to show for a failed call: the server's reason, or a plain fallback for a dropped connection. */
+export function errorMessage(err: unknown): string {
+  return err instanceof ApiError ? err.message : 'That didn’t go through. Check your connection and try again.';
+}
+
 /** Thrown when a write was saved to the outbox to send once back online. */
 export class QueuedError extends Error {
   constructor() {
@@ -59,7 +64,7 @@ export async function api<T = { ok: true }>(path: string, opts: Options = {}): P
     throw new ApiError(0, 'No connection. Check your data and try again.');
   }
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new ApiError(res.status, (data as { error?: string }).error ?? 'Something went wrong.');
+  if (!res.ok) throw new ApiError(res.status, (data as { error?: string }).error ?? `That didn’t go through (error ${res.status}). Try again in a minute.`);
   return data as T;
 }
 

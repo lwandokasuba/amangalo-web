@@ -5,7 +5,7 @@ import { useRef, useState } from 'react';
 import { ImagePlus, Star, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/field';
-import { Notice } from '@/components/ui/notice';
+import { Notice, EmptyState } from '@/components/ui/notice';
 import { idToken } from '@/lib/client/session';
 import { processPhoto } from '@/lib/client/imageProcess';
 import { api, ApiError } from '@/lib/client/api';
@@ -100,7 +100,7 @@ export function PhotosTab({ venue }: { venue: Venue }) {
             </li>
           ))}
         </ul>
-      ) : null}
+      ) : <EmptyState title="No photos yet">Players pick a venue by its courts. A photo of a court under lights does most of the work.</EmptyState>}
       {left > 0 ? (
         <>
           <input ref={input} type="file" accept="image/*" multiple className="sr-only" id="photo-input" onChange={(e) => upload(e.target.files)} />

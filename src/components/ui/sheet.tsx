@@ -5,9 +5,12 @@ import { X } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 
-/** Bottom sheet on phones, right-hand panel (or centred dialog) on desktop. */
+/** Classes for a submit bar that stays in reach at the bottom of a Sheet's scrolling body (it cancels the body's padding). */
+export const SHEET_STICKY_FOOTER = 'sticky -bottom-4 -mx-4 border-t border-border bg-elevated px-4 pb-4 pt-3';
+
+/** Bottom sheet on phones; a centred dialog on desktop (or a right-hand panel with side="right"). */
 export function Sheet({
-  open, onOpenChange, title, description, children, side = 'right', footer,
+  open, onOpenChange, title, description, children, side = 'center', footer,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;

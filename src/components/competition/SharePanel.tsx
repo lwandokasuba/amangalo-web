@@ -66,7 +66,7 @@ export default function SharePanel({ info, open, setOpen }: { info: ShareInfo; o
           </div>
 
           <div className="rounded-md border border-border p-4 text-center">
-            <p className="text-2xs font-medium uppercase text-fg-3">{info.canJoin ? 'Join code' : 'Code'}</p>
+            <p className="text-xs font-medium text-fg-3">{info.canJoin ? 'Join code' : 'Code'}</p>
             <p className="mt-1 font-mono text-2xl font-semibold tracking-[0.2em] text-fg">{info.joinCode}</p>
             <p className="mt-1 text-xs text-fg-3">
               {info.canJoin ? <>Players open <span className="text-fg-2">{origin.replace(/^https?:\/\//, '')}/j</span> and type this code.</> : 'Anyone can open this competition with the code.'}

@@ -112,7 +112,7 @@ export function authErrorMessage(err: unknown): string {
     'auth/network-request-failed': 'No connection. Check your data and try again.',
     'auth/too-many-requests': 'Too many attempts. Please wait a minute.',
   };
-  return map[code] ?? 'Something went wrong signing in. Please try again.';
+  return map[code] ?? 'Couldn’t sign you in. Check your connection and try again, or use another way to sign in.';
 }
 
 /** Google sign-in that keeps work done as a guest (links the anonymous account when possible). */
