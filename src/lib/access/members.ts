@@ -15,7 +15,10 @@ export interface Org {
   updatedAt: number;
 }
 
-export type VenueRoles = Record<string, Exclude<Role, 'owner'>>;
+/** A role someone can be invited to; owners are not invited. */
+export type TeamRole = Exclude<Role, 'owner'>;
+
+export type VenueRoles = Record<string, TeamRole>;
 
 export interface MemberGrant {
   owner: boolean;
@@ -38,7 +41,7 @@ export function roleAtVenue(g: MemberGrant | null | undefined, venueId: string):
 export function grantVenue(existing: MemberGrant | null | undefined, role: Role, venueId: string): MemberGrant {
   const base: MemberGrant = existing ?? { owner: false, venueRoles: {} };
   if (role === 'owner') return { owner: true, venueRoles: { ...base.venueRoles } };
-  const next = higher(base.venueRoles[venueId] ?? null, role) as Exclude<Role, 'owner'>;
+  const next = higher(base.venueRoles[venueId] ?? null, role) as TeamRole;
   return { owner: base.owner, venueRoles: { ...base.venueRoles, [venueId]: next } };
 }
 

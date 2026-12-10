@@ -4,8 +4,9 @@ import {
   grantsFromLegacy, grantVenue, legacyRole, revokeVenue, roleAtVenue, type MemberGrant, type Org, type OrgMember, type Role,
 } from '@/lib/access';
 import type { Venue } from '@/lib/venues';
-import { adminAuth, adminDb } from './firebaseAdmin';
-import { memberRef, newOrgId, orgRef, userAccessRef } from './orgRepo';
+import { adminDb } from './firebaseAdmin';
+import { memberRef, membersRef, newOrgId, orgIdsOf, orgRef, userAccessRef } from './orgRepo';
+import { COLLECTIONS } from './repo';
 import { VENUE_COLLECTIONS, venueRef } from './venueRepo';
 
 type VenueAccess = Pick<Venue, 'id' | 'orgId' | 'ownerId' | 'managerIds' | 'staffIds'>;
@@ -31,32 +32,32 @@ export async function venueRole(v: VenueAccess, uid: string | null | undefined, 
 
 /** The organisation a user owns, if any. They may also be a member of other people's organisations. */
 export async function ownedOrgId(tx: Transaction, uid: string): Promise<string | null> {
-  const access = await tx.get(userAccessRef(uid));
-  const ids = (access.data()?.orgIds as string[] | undefined) ?? [];
-  const orgs = await Promise.all(ids.map((id) => tx.get(orgRef(id))));
-  return orgs.find((o) => o.exists && o.data()?.ownerId === uid)?.id ?? null;
+  return ((await tx.get(userAccessRef(uid))).data()?.ownedOrgId as string | undefined) ?? null;
 }
 
 /** Writes a new organisation with its owner. Call after every read in the transaction. */
-export function createOrg(tx: Transaction, owner: { uid: string; name: string }, orgName: string, solo: boolean, now: number): string {
-  const id = newOrgId();
+export function createOrg(tx: Transaction, owner: { uid: string; name: string }, orgName: string, solo: boolean, now: number, id = newOrgId()): string {
   const org: Omit<Org, 'id'> = { name: orgName, ownerId: owner.uid, solo, createdAt: now, updatedAt: now };
   const member: OrgMember = { uid: owner.uid, owner: true, venueRoles: {}, name: owner.name, addedAt: now, addedBy: null };
   tx.create(orgRef(id), org);
   tx.create(memberRef(id, owner.uid), member);
-  tx.set(userAccessRef(owner.uid), { orgIds: FieldValue.arrayUnion(id) }, { merge: true });
+  tx.set(userAccessRef(owner.uid), { orgIds: FieldValue.arrayUnion(id), ownedOrgId: id }, { merge: true });
   return id;
 }
 
-/** Reads for a grant first, so callers can do every read before any write; the returned function writes. */
-export async function prepareGrant(tx: Transaction, orgId: string, user: { uid: string; name: string }, role: Role, venueId: string, by: string | null, now: number) {
+/**
+ * Reads for a grant first, so callers can do every read before any write; the returned function writes.
+ * A venue not yet in an organisation (orgId null) has nothing to write here.
+ */
+export async function prepareGrant(tx: Transaction, orgId: string | null, user: { uid: string; name: string }, role: Role, venueId: string, by: string | null, now: number) {
+  if (!orgId) return () => {};
   const existing = await readMember(orgId, user.uid, tx);
   const grant = grantVenue(existing, role, venueId);
-  return (markTeam = true) => {
+  return () => {
     const member: OrgMember = existing ? { ...existing, ...grant } : { uid: user.uid, name: user.name, addedAt: now, addedBy: by, ...grant };
     tx.set(memberRef(orgId, user.uid), member);
     tx.set(userAccessRef(user.uid), { orgIds: FieldValue.arrayUnion(orgId) }, { merge: true });
-    if (markTeam) tx.update(orgRef(orgId), { solo: false, updatedAt: now });
+    tx.set(orgRef(orgId), { solo: false, updatedAt: now }, { merge: true });
   };
 }
 
@@ -67,7 +68,7 @@ export async function prepareRevoke(tx: Transaction, orgId: string, uid: string,
     if (!existing) return;
     const next = revokeVenue(existing, venueId);
     if (next) {
-      tx.set(memberRef(orgId, uid), { ...existing, ...next } satisfies MemberGrant & OrgMember);
+      tx.set(memberRef(orgId, uid), { ...existing, ...next } satisfies OrgMember);
       return;
     }
     tx.delete(memberRef(orgId, uid));
@@ -77,8 +78,7 @@ export async function prepareRevoke(tx: Transaction, orgId: string, uid: string,
 
 /** Organisations a user belongs to and their grant in each. */
 export async function myGrants(uid: string): Promise<{ orgId: string; grant: MemberGrant }[]> {
-  const access = await userAccessRef(uid).get();
-  const orgIds = (access.data()?.orgIds as string[] | undefined) ?? [];
+  const orgIds = orgIdsOf(await userAccessRef(uid).get());
   const members = await Promise.all(orgIds.map((id) => readMember(id, uid)));
   return orgIds.flatMap((orgId, i) => (members[i] ? [{ orgId, grant: members[i]! }] : []));
 }
@@ -87,13 +87,13 @@ export async function myGrants(uid: string): Promise<{ orgId: string; grant: Mem
 export async function forgetVenue(orgId: string, venueId: string) {
   const [org, members, left] = await Promise.all([
     orgRef(orgId).get(),
-    orgRef(orgId).collection('members').where(`venueRoles.${venueId}`, 'in', ['manager', 'staff']).get(),
+    membersRef(orgId).where(`venueRoles.${venueId}`, 'in', ['manager', 'staff']).get(),
     adminDb.collection(VENUE_COLLECTIONS.venues).where('orgId', '==', orgId).limit(1).get(),
   ]);
   const batch = adminDb.batch();
   for (const m of members.docs) batch.update(m.ref, { [`venueRoles.${venueId}`]: FieldValue.delete() });
   if (left.empty && org.data()?.solo) {
-    const all = await orgRef(orgId).collection('members').get();
+    const all = await membersRef(orgId).get();
     for (const m of all.docs) {
       batch.delete(m.ref);
       batch.set(userAccessRef(m.id), { orgIds: FieldValue.arrayRemove(orgId) }, { merge: true });
@@ -123,9 +123,10 @@ export async function migrateVenuesToOrgs(limit = 100): Promise<{ migrated: numb
   return { migrated, left };
 }
 
+/** Profile names (users/{uid}.displayName), the same names the rest of the app shows. */
 async function displayNames(uids: string[]): Promise<Map<string, string>> {
-  const res = await adminAuth.getUsers(uids.map((uid) => ({ uid }))).catch(() => null);
-  return new Map((res?.users ?? []).map((u) => [u.uid, u.displayName ?? u.email?.split('@')[0] ?? '']));
+  const snaps = await adminDb.getAll(...uids.map((uid) => adminDb.collection(COLLECTIONS.users).doc(uid)));
+  return new Map(snaps.map((d) => [d.id, (d.data()?.displayName as string | undefined) ?? '']));
 }
 
 async function migrateVenue(id: string): Promise<boolean> {
@@ -142,14 +143,8 @@ async function migrateVenue(id: string): Promise<boolean> {
     const team = grants.filter((g) => g.uid !== v.ownerId);
     const orgId = owned ?? newOrgId();
     const writes = await Promise.all(team.map((g) => prepareGrant(tx, orgId, { uid: g.uid, name: names.get(g.uid) ?? '' }, g.role, id, null, now)));
-    if (!owned) {
-      const org: Omit<Org, 'id'> = { name: v.name, ownerId: v.ownerId, solo: team.length === 0, createdAt: now, updatedAt: now };
-      tx.create(orgRef(orgId), org);
-      tx.create(memberRef(orgId, v.ownerId), { uid: v.ownerId, owner: true, venueRoles: {}, name: v.ownerName, addedAt: now, addedBy: null } satisfies OrgMember);
-      tx.set(userAccessRef(v.ownerId), { orgIds: FieldValue.arrayUnion(orgId) }, { merge: true });
-    }
-    // A new organisation is written with its final solo flag above; an existing one is marked as a team.
-    writes.forEach((w) => w(Boolean(owned)));
+    if (!owned) createOrg(tx, { uid: v.ownerId, name: v.ownerName }, v.name, team.length === 0, now, orgId);
+    writes.forEach((w) => w());
     tx.update(snap.ref, { orgId });
     return true;
   });

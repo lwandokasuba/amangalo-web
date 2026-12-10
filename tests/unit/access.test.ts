@@ -2,13 +2,13 @@ import { describe, expect, it } from 'vitest';
 import {
   atLeast, bookingForRole, can, deskSummary, grantsFromLegacy, grantVenue, higher, legacyRole, revokeVenue, roleAtVenue,
 } from '@/lib/access';
-import type { PaymentEntry } from '@/lib/venues';
+import type { BookingStatus, PaymentEntry } from '@/lib/venues';
 
 const pay = (by: string, amount: number, method: PaymentEntry['method'] = 'cash', voided = false): PaymentEntry =>
   ({ id: `${by}${amount}`, at: 0, by, byName: by, amount, method, ref: '', ...(voided ? { voided } : {}) });
 
-const booking = (patch: Partial<{ kind: 'booking' | 'block'; status: string; price: number; paid: number; payments: PaymentEntry[] }> = {}) =>
-  ({ kind: 'booking' as const, status: 'confirmed', price: 300, paid: 0, payments: [] as PaymentEntry[], ...patch });
+const booking = (patch: Partial<{ kind: 'booking' | 'block'; status: BookingStatus; price: number; paid: number; payments: PaymentEntry[] }> = {}) =>
+  ({ kind: 'booking' as const, status: 'confirmed' as BookingStatus, price: 300, paid: 0, payments: [] as PaymentEntry[], ...patch });
 
 describe('roles', () => {
   it('ranks roles and answers capabilities', () => {

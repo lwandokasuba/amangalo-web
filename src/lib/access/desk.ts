@@ -1,9 +1,9 @@
-import type { PaymentEntry } from '@/lib/venues/types';
+import type { BookingStatus, PaymentEntry } from '@/lib/venues/types';
 import { can, type Role } from './roles';
 
 interface MoneyFields {
   kind: 'booking' | 'block';
-  status: string;
+  status: BookingStatus;
   price: number;
   paid: number;
   payments: PaymentEntry[];
@@ -22,7 +22,8 @@ export type DeskSummary =
   | { kind: 'money'; expected: number; collected: number }
   | { kind: 'cash'; cashTaken: number };
 
-const COUNTS: string[] = ['awaiting_payment', 'confirmed', 'completed', 'no_show'];
+/** Bookings the venue is owed for: accepted, whether played yet or not. */
+export const DUE_STATUSES: BookingStatus[] = ['awaiting_payment', 'confirmed', 'completed', 'no_show'];
 
 /** The desk's money strip: totals for managers and owners, only their own cash for front desk staff. */
 export function deskSummary(bookings: MoneyFields[], role: Role, uid: string): DeskSummary {
@@ -30,7 +31,7 @@ export function deskSummary(bookings: MoneyFields[], role: Role, uid: string): D
     const real = bookings.filter((b) => b.kind === 'booking');
     return {
       kind: 'money',
-      expected: real.filter((b) => COUNTS.includes(b.status)).reduce((a, b) => a + b.price, 0),
+      expected: real.filter((b) => DUE_STATUSES.includes(b.status)).reduce((a, b) => a + b.price, 0),
       collected: real.reduce((a, b) => a + b.paid, 0),
     };
   }
