@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Ban, Check, ExternalLink, Repeat, Settings2, Trophy, X } from 'lucide-react';
 import { Button, ButtonLink } from '@/components/ui/button';
 import { EmptyState, Notice, Skeleton } from '@/components/ui/notice';
+import { can } from '@/lib/access';
 import { api, ApiError } from '@/lib/client/api';
 import { useRequiredSession } from '@/lib/client/hooks';
 import { cn } from '@/lib/cn';
@@ -79,8 +80,6 @@ export function Desk({ venue, today, dates, welcome }: { venue: DeskVenue; today
   const hours = hoursFor(venue, date);
   const totalSlots = hours ? courts.length * Math.floor((hours.close - hours.open) / venue.slotMinutes) : 0;
   const bookedSlots = active.filter((b) => b.status !== 'pending').reduce((a, b) => a + (b.endMin - b.startMin) / venue.slotMinutes, 0);
-  const expected = active.filter((b) => b.status !== 'pending').reduce((a, b) => a + b.price, 0);
-  const collected = (data?.bookings ?? []).reduce((a, b) => a + b.paid, 0);
   const selected = open?.kind === 'booking' ? (byId.get(open.id) ?? data?.requests.find((r) => r.id === open.id) ?? null) : null;
   const done = () => { setOpen(null); void load(); };
 
@@ -97,7 +96,7 @@ export function Desk({ venue, today, dates, welcome }: { venue: DeskVenue; today
         <div className="flex flex-wrap gap-2">
           <Button size="sm" variant="secondary" onClick={() => setOpen({ kind: 'block' })}><Ban size={16} strokeWidth={1.5} aria-hidden /> Block time</Button>
           <Button size="sm" variant="secondary" onClick={() => setOpen({ kind: 'regulars', seriesId: null })}><Repeat size={16} strokeWidth={1.5} aria-hidden /> Regulars</Button>
-          {data && data.role !== 'staff' ? <ButtonLink href={`/venues/${venue.slug}/manage`} size="sm" variant="secondary"><Settings2 size={16} strokeWidth={1.5} aria-hidden /> Manage</ButtonLink> : null}
+          {data && can(data.role, 'settings') ? <ButtonLink href={`/venues/${venue.slug}/manage`} size="sm" variant="secondary"><Settings2 size={16} strokeWidth={1.5} aria-hidden /> Manage</ButtonLink> : null}
           <ButtonLink href={`/venues/${venue.slug}`} size="sm" variant="ghost"><ExternalLink size={16} strokeWidth={1.5} aria-hidden /> Public page</ButtonLink>
         </div>
       </header>
@@ -124,8 +123,16 @@ export function Desk({ venue, today, dates, welcome }: { venue: DeskVenue; today
 
       <div className="grid grid-cols-3 divide-x divide-border rounded-md border border-border text-center">
         <Stat label="Booked" value={`${bookedSlots}/${totalSlots}`} />
-        <Stat label="Expected" value={formatKwacha(expected)} />
-        <Stat label="Collected" value={formatKwacha(collected)} />
+        {!data ? (
+          <div className="col-span-2" aria-hidden />
+        ) : data.summary.kind === 'cash' ? (
+          <div className="col-span-2"><Stat label="Cash you took" value={formatKwacha(data.summary.cashTaken)} /></div>
+        ) : (
+          <>
+            <Stat label="Due today" value={formatKwacha(data.summary.expected)} />
+            <Stat label="Paid so far" value={formatKwacha(data.summary.collected)} />
+          </>
+        )}
       </div>
 
       {error ? <Notice tone="error" action={<Button size="sm" variant="secondary" onClick={() => void load()}>Try again</Button>}>{error}</Notice> : null}

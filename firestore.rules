@@ -41,7 +41,7 @@ service cloud.firestore {
     }
 
     // slugs, joinCodes, adminInvites, rateLimits, events, venueSecrets,
-    // venueCodes, bookingCodes, paymentRefs: server only.
+    // venueCodes, bookingCodes, paymentRefs, orgs (and members), userAccess: server only.
     match /{document=**} {
       allow read, write: if false;
     }
