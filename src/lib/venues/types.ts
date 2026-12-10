@@ -84,6 +84,8 @@ export interface Venue {
   payTo: string;
   paymentsConnected: boolean;
   paymentProvider: 'pawapay' | 'fake' | null;
+  /** The organisation that runs this venue. Missing on venues created before organisations, until migrated. */
+  orgId?: string;
   ownerId: string;
   ownerName: string;
   ownerIsAnonymous: boolean;

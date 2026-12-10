@@ -1,7 +1,8 @@
 import 'server-only';
 import { randomUUID } from 'node:crypto';
-import { FieldValue, type Transaction } from 'firebase-admin/firestore';
+import { FieldValue, type QueryDocumentSnapshot, type Transaction } from 'firebase-admin/firestore';
 import type { z } from 'zod';
+import { atLeast, bookingForRole, deskSummary, roleAtVenue, type Role } from '@/lib/access';
 import type { Competition, Match } from '@/lib/models';
 import type {
   autoScheduleSchema, blockSchema, collectSchema, connectPaymentsSchema, createBookingSchema, createVenueSchema,
@@ -20,6 +21,7 @@ import { joinCode, randomSuffix, searchKeywords, secretToken, sha256, slugify } 
 import { PaymentError, providerFor, type Network } from './payments';
 import { decryptCreds, encryptCreds } from './payments/secrets';
 import { compRef, matchesRef, participantsRef } from './repo';
+import { createSoloOrg, migrateVenuesToOrgs, myGrants, prepareGrant, revokeFromVenue, venueRole } from './orgService';
 import { rateLimit, touchCompetition } from './shared';
 import {
   bookingsRef, dayRef, paymentsRef, seriesRef, touchVenue, VENUE_COLLECTIONS, venueRef,
@@ -32,23 +34,14 @@ const HOUR = 60 * MIN;
 /* Roles                                                               */
 /* ------------------------------------------------------------------ */
 
-export type VenueRole = 'owner' | 'manager' | 'staff';
-const RANK: Record<VenueRole, number> = { staff: 1, manager: 2, owner: 3 };
+export type VenueRole = Role;
 
-export function roleOf(v: Pick<Venue, 'ownerId' | 'managerIds' | 'staffIds'>, uid: string | null | undefined): VenueRole | null {
-  if (!uid) return null;
-  if (v.ownerId === uid) return 'owner';
-  if ((v.managerIds ?? []).includes(uid)) return 'manager';
-  if ((v.staffIds ?? []).includes(uid)) return 'staff';
-  return null;
-}
-
-function requireRole(v: Venue, caller: Caller, min: VenueRole): VenueRole {
-  const role = roleOf(v, caller.uid);
-  if (!role || RANK[role] < RANK[min]) {
+async function requireRole(v: Venue, caller: Caller, min: Role, tx?: Transaction): Promise<Role> {
+  const role = await venueRole(v, caller.uid, tx);
+  if (!atLeast(role, min)) {
     throw forbidden(min === 'staff' ? 'Only venue staff can do that.' : `Only a venue ${min} can do that.`);
   }
-  return role;
+  return role!;
 }
 
 async function loadVenue(id: string, tx?: Transaction): Promise<Venue> {
@@ -108,13 +101,15 @@ export async function createVenue(caller: Caller, input: z.output<typeof createV
           tx.get(adminDb.collection(VENUE_COLLECTIONS.venueCodes).doc(code)),
         ]);
         if (s.exists || c.exists) throw conflict('retry');
+        const ownerName = caller.isAnonymous ? 'Venue owner' : caller.name;
+        const orgId = createSoloOrg(tx, { uid: caller.uid, name: ownerName }, input.name, now);
         const venue: Omit<Venue, 'id'> & { keywords: string[] } = {
           slug, code, name: input.name, area: input.area, city: input.city, address: '', description: '',
           sports: input.sports, phone: input.phone, whatsapp: input.phone, timezone: 'Africa/Lusaka', slotMinutes: 60,
           hours: input.hours ?? defaultHours(), closures: [], courts, priceRules: [],
           bookingMode: 'request', holdMinutes: 60, advanceDays: 30, cancelCutoffHours: 6, deposit: null, payTo: input.phone,
           paymentsConnected: false, paymentProvider: null,
-          ownerId: caller.uid, ownerName: caller.isAnonymous ? 'Venue owner' : caller.name, ownerIsAnonymous: caller.isAnonymous,
+          orgId, ownerId: caller.uid, ownerName, ownerIsAnonymous: caller.isAnonymous,
           managerIds: [], staffIds: [], visibility: 'public', status: 'active', createdAt: now, updatedAt: now,
           keywords: searchKeywords(`${input.name} ${input.area} ${input.city}`),
         };
@@ -134,7 +129,7 @@ export async function createVenue(caller: Caller, input: z.output<typeof createV
 
 export async function updateVenue(caller: Caller, id: string, patch: z.output<typeof updateVenueSchema>) {
   const v = await loadVenue(id);
-  const role = requireRole(v, caller, 'manager');
+  const role = await requireRole(v, caller, 'manager');
   const update: Record<string, unknown> = { ...patch, updatedAt: Date.now() };
   if (patch.courts) {
     const ids = new Set<string>();
@@ -159,7 +154,7 @@ export async function updateVenue(caller: Caller, id: string, patch: z.output<ty
 
 export async function deleteVenue(caller: Caller, id: string) {
   const v = await loadVenue(id);
-  requireRole(v, caller, 'owner');
+  await requireRole(v, caller, 'owner');
   await adminDb.recursiveDelete(venueRef(id));
   await Promise.all([
     adminDb.collection(VENUE_COLLECTIONS.venueSlugs).doc(v.slug).delete(),
@@ -218,7 +213,7 @@ interface CreateOpts {
 export async function createBooking(caller: Caller, venueId: string, input: z.output<typeof createBookingSchema>, opts: CreateOpts = {}) {
   const now = Date.now();
   const venue = await loadVenue(venueId);
-  const role = roleOf(venue, caller.uid);
+  const role = await venueRole(venue, caller.uid);
   const staff = Boolean(role);
   if (!staff) {
     if (venue.status !== 'active') throw badRequest('This venue is not taking bookings right now.');
@@ -342,8 +337,8 @@ async function mutateBooking(venueId: string, bookingId: string, mutate: Mutator
 }
 
 export async function acceptBooking(caller: Caller, venueId: string, bookingId: string) {
-  return mutateBooking(venueId, bookingId, (b, venue, day, now) => {
-    requireRole(venue, caller, 'staff');
+  return mutateBooking(venueId, bookingId, async (b, venue, day, now) => {
+    await requireRole(venue, caller, 'staff');
     if (b.status !== 'pending') throw badRequest('Only pending requests can be accepted.');
     const clash = findConflict(day.busy[b.courtId], { s: b.startMin, e: b.endMin }, now, b.id);
     if (clash) throw conflict('That slot has been taken since the request. Decline it instead.');
@@ -360,8 +355,8 @@ export async function acceptBooking(caller: Caller, venueId: string, bookingId: 
 }
 
 export async function declineBooking(caller: Caller, venueId: string, bookingId: string, reason: string) {
-  return mutateBooking(venueId, bookingId, (b, venue) => {
-    requireRole(venue, caller, 'staff');
+  return mutateBooking(venueId, bookingId, async (b, venue) => {
+    await requireRole(venue, caller, 'staff');
     if (b.status !== 'pending' && b.status !== 'awaiting_payment') throw badRequest('Only open requests can be declined.');
     b.status = 'declined';
     b.cancelReason = reason || null;
@@ -372,8 +367,8 @@ export async function declineBooking(caller: Caller, venueId: string, bookingId:
 
 /** Staff can always cancel; a customer only before the venue's cutoff. */
 export async function cancelBooking(caller: Caller | null, venueId: string, bookingId: string, reason: string, asCustomer = false) {
-  return mutateBooking(venueId, bookingId, (b, venue, _day, now) => {
-    const staff = caller ? roleOf(venue, caller.uid) : null;
+  return mutateBooking(venueId, bookingId, async (b, venue, _day, now) => {
+    const staff = caller ? await venueRole(venue, caller.uid) : null;
     if (!asCustomer && !staff) throw forbidden('Only venue staff can do that.');
     if (!ACTIVE_STATUSES.includes(b.status)) throw badRequest('This booking is no longer active.');
     if (asCustomer && !staff && b.status === 'confirmed' && b.startAt - venue.cancelCutoffHours * HOUR < now) {
@@ -387,8 +382,8 @@ export async function cancelBooking(caller: Caller | null, venueId: string, book
 }
 
 export async function markNoShow(caller: Caller, venueId: string, bookingId: string) {
-  return mutateBooking(venueId, bookingId, (b, venue, _day, now) => {
-    requireRole(venue, caller, 'staff');
+  return mutateBooking(venueId, bookingId, async (b, venue, _day, now) => {
+    await requireRole(venue, caller, 'staff');
     if (b.status !== 'confirmed') throw badRequest('Only confirmed bookings can be marked no-show.');
     if (now < b.startAt + 10 * MIN) throw badRequest('You can mark a no-show 10 minutes after the start.');
     b.status = 'no_show';
@@ -397,8 +392,8 @@ export async function markNoShow(caller: Caller, venueId: string, bookingId: str
 }
 
 export async function checkIn(caller: Caller, venueId: string, bookingId: string) {
-  return mutateBooking(venueId, bookingId, (b, venue, _day, now) => {
-    requireRole(venue, caller, 'staff');
+  return mutateBooking(venueId, bookingId, async (b, venue, _day, now) => {
+    await requireRole(venue, caller, 'staff');
     if (b.status !== 'confirmed') throw badRequest('Only confirmed bookings can check in.');
     b.checkedInAt = now;
     b.history = withHistory(b, entry(caller, venue, 'checked_in'));
@@ -417,16 +412,16 @@ function applyPayment(b: Booking, venue: Venue, p: PaymentEntry) {
 }
 
 export async function recordPayment(caller: Caller, venueId: string, bookingId: string, input: z.output<typeof recordPaymentSchema>) {
-  return mutateBooking(venueId, bookingId, (b, venue, _day, now) => {
-    requireRole(venue, caller, input.amount < 0 ? 'manager' : 'staff');
+  return mutateBooking(venueId, bookingId, async (b, venue, _day, now) => {
+    await requireRole(venue, caller, input.amount < 0 ? 'manager' : 'staff');
     if (b.kind === 'block') throw badRequest('Blocks have no payments.');
     applyPayment(b, venue, { id: randomSuffix(8), at: now, by: caller.uid, byName: actorName(caller, venue), amount: input.amount, method: input.method, ref: input.ref });
   });
 }
 
 export async function voidPayment(caller: Caller, venueId: string, bookingId: string, paymentId: string, reason: string) {
-  return mutateBooking(venueId, bookingId, (b, venue) => {
-    requireRole(venue, caller, 'manager');
+  return mutateBooking(venueId, bookingId, async (b, venue) => {
+    await requireRole(venue, caller, 'manager');
     const p = b.payments.find((x) => x.id === paymentId);
     if (!p || p.voided) throw notFound('Payment not found.');
     p.voided = true;
@@ -532,7 +527,7 @@ async function relocate(venueId: string, bookingId: string, to: Slot, actor: Mov
   const out = await adminDb.runTransaction(async (tx) => {
     comps.clear();
     const venue = await loadVenue(venueId, tx);
-    if (actor.staff) requireRole(venue, actor.caller!, 'staff');
+    if (actor.staff) await requireRole(venue, actor.caller!, 'staff');
     const b = await loadActive(tx, venueId, bookingId);
     if (!actor.staff) {
       customerMayChange(venue, b, now);
@@ -614,7 +609,7 @@ export async function swapBookings(caller: Caller, venueId: string, aId: string,
   }
   const out = await adminDb.runTransaction(async (tx) => {
     const venue = await loadVenue(venueId, tx);
-    requireRole(venue, caller, 'staff');
+    await requireRole(venue, caller, 'staff');
     const a = await loadActive(tx, venueId, aId);
     const b = await loadActive(tx, venueId, bId);
     if (a.startAt <= now || b.startAt <= now) throw badRequest('Only upcoming bookings can be swapped.');
@@ -725,7 +720,7 @@ const BLOCK_LABEL = { maintenance: 'Maintenance', private_event: 'Private event'
 export async function createBlock(caller: Caller, venueId: string, input: z.output<typeof blockSchema>) {
   const now = Date.now();
   const venue = await loadVenue(venueId);
-  requireRole(venue, caller, 'staff');
+  await requireRole(venue, caller, 'staff');
   // Blocks may cover a whole day (power cuts, events), so no booking-length cap.
   for (const courtId of input.courtIds) asSlotError(() => validateSlot(venue, { ...input, courtId }, now, { staff: true, maxMinutes: 48 * 60 }));
   const label = input.note ? `${BLOCK_LABEL[input.reason]}: ${input.note}` : BLOCK_LABEL[input.reason];
@@ -803,7 +798,7 @@ async function bookSessions(caller: Caller, venueId: string, sid: string, s: Pic
 /** A regular booking (team night, company staff games): same court and time on chosen weekdays, up to 26 weeks. */
 export async function createSeries(caller: Caller, venueId: string, input: z.output<typeof seriesSchema>) {
   const venue = await loadVenue(venueId);
-  requireRole(venue, caller, 'staff');
+  await requireRole(venue, caller, 'staff');
   const { dates, skipped } = expandWeekly(venue, input);
   const sid = seriesRef(venueId).doc().id;
   const series: Omit<Series, 'id'> = {
@@ -846,7 +841,7 @@ function seriesTotals(sessions: Booking[], now: number) {
 
 export async function listSeries(caller: Caller, venueId: string) {
   const venue = await loadVenue(venueId);
-  requireRole(venue, caller, 'staff');
+  await requireRole(venue, caller, 'staff');
   const snap = await seriesRef(venueId).where('active', '==', true).limit(60).get();
   const now = Date.now();
   const rows = await Promise.all(snap.docs.map(async (d) => {
@@ -868,14 +863,14 @@ async function leaguesAt(venueId: string) {
 
 export async function getSeries(caller: Caller, venueId: string, sid: string) {
   const venue = await loadVenue(venueId);
-  requireRole(venue, caller, 'staff');
+  await requireRole(venue, caller, 'staff');
   const [series, sessions, leagues] = await Promise.all([loadSeries(venueId, sid), sessionsOf(venueId, sid), leaguesAt(venueId)]);
   return { series, totals: seriesTotals(sessions, Date.now()), sessions: sessions.map(publicBooking), leagues };
 }
 
 export async function seriesAction(caller: Caller, venueId: string, sid: string, input: z.output<typeof seriesActionSchema>) {
   const venue = await loadVenue(venueId);
-  requireRole(venue, caller, 'staff');
+  await requireRole(venue, caller, 'staff');
   const series = await loadSeries(venueId, sid);
   const now = Date.now();
   const sessions = await sessionsOf(venueId, sid);
@@ -935,7 +930,7 @@ export async function seriesAction(caller: Caller, venueId: string, sid: string,
       return { covered };
     }
     case 'team': {
-      requireRole(venue, caller, 'manager');
+      await requireRole(venue, caller, 'manager');
       if (!input.competitionId || !input.participantId) {
         await ref.update({ team: null, updatedAt: now });
         return {};
@@ -984,7 +979,7 @@ async function teamSlotsFor(venue: Venue, competitionId: string, from: string, t
 
 export async function createVenueInvite(caller: Caller, venueId: string, role: 'manager' | 'staff') {
   const v = await loadVenue(venueId);
-  requireRole(v, caller, role === 'manager' ? 'owner' : 'manager');
+  await requireRole(v, caller, role === 'manager' ? 'owner' : 'manager');
   const token = secretToken();
   await adminDb.collection(VENUE_COLLECTIONS.venueInvites).doc(sha256(token)).set({
     venueId, role, createdBy: caller.uid, createdAt: Date.now(), expiresAt: Date.now() + 7 * 24 * HOUR, used: false,
@@ -1000,9 +995,14 @@ export async function acceptVenueInvite(caller: Caller, token: string) {
     const inv = snap.data() as { venueId: string; role: 'manager' | 'staff'; used: boolean; expiresAt: number };
     if (inv.used || inv.expiresAt < Date.now()) throw forbidden('This invite has been used or has expired.');
     const v = await loadVenue(inv.venueId, tx);
+    const now = Date.now();
+    const had = await venueRole(v, caller.uid, tx);
+    const grant = v.orgId && !had ? await prepareGrant(tx, v.orgId, caller, inv.role, v.id, caller.uid, now) : null;
     tx.update(ref, { used: true, usedBy: caller.uid });
-    if (!roleOf(v, caller.uid)) {
-      tx.update(venueRef(v.id), { [inv.role === 'manager' ? 'managerIds' : 'staffIds']: FieldValue.arrayUnion(caller.uid), updatedAt: Date.now() });
+    if (!had) {
+      // Old role lists are still written for one release so that un-migrated readers keep working.
+      tx.update(venueRef(v.id), { [inv.role === 'manager' ? 'managerIds' : 'staffIds']: FieldValue.arrayUnion(caller.uid), updatedAt: now });
+      grant?.();
     }
     return v;
   });
@@ -1012,7 +1012,11 @@ export async function acceptVenueInvite(caller: Caller, token: string) {
 
 export async function removeVenueMember(caller: Caller, venueId: string, uid: string) {
   const v = await loadVenue(venueId);
-  if (caller.uid !== uid) requireRole(v, caller, (v.managerIds ?? []).includes(uid) ? 'owner' : 'manager');
+  if (caller.uid !== uid) await requireRole(v, caller, (await venueRole(v, uid)) === 'manager' ? 'owner' : 'manager');
+  if (v.orgId) {
+    const orgVenues = await adminDb.collection(VENUE_COLLECTIONS.venues).where('orgId', '==', v.orgId).select().get();
+    await revokeFromVenue(v.orgId, uid, venueId, orgVenues.docs.map((d) => d.id));
+  }
   await venueRef(venueId).update({
     managerIds: (v.managerIds ?? []).filter((x) => x !== uid),
     staffIds: (v.staffIds ?? []).filter((x) => x !== uid),
@@ -1033,19 +1037,27 @@ function publicBooking(b: Booking) {
 
 export async function getDesk(caller: Caller, venueId: string, date: string) {
   const venue = await loadVenue(venueId);
-  const role = requireRole(venue, caller, 'staff');
+  const role = await requireRole(venue, caller, 'staff');
   const [daySnap, bookings, requests] = await Promise.all([
     dayRef(venueId, date).get(),
     bookingsRef(venueId).where('date', '==', date).get(),
     bookingsRef(venueId).where('status', 'in', ['pending', 'awaiting_payment']).limit(50).get(),
   ]);
   const now = Date.now();
-  const list = bookings.docs.map((d) => publicBooking({ ...(d.data() as Booking), id: d.id }));
+  // Front desk staff get only the payments they took: hiding totals in the UI alone would still send them.
+  const view = (d: QueryDocumentSnapshot) => bookingForRole(publicBooking({ ...(d.data() as Booking), id: d.id }), role, caller.uid);
+  const list = bookings.docs.map(view);
   const open = requests.docs
-    .map((d) => publicBooking({ ...(d.data() as Booking), id: d.id }))
+    .map(view)
     .filter((b) => (b.holdExpiresAt ?? Infinity) > now)
     .sort((a, b) => a.startAt - b.startAt);
-  return { role, day: daySnap.exists ? (daySnap.data() as DayDoc) : { date, busy: {}, updatedAt: 0 }, bookings: list, requests: open };
+  return {
+    role,
+    day: daySnap.exists ? (daySnap.data() as DayDoc) : { date, busy: {}, updatedAt: 0 },
+    bookings: list,
+    requests: open,
+    summary: deskSummary(list, role, caller.uid),
+  };
 }
 
 function parseToken(token: string) {
@@ -1062,7 +1074,7 @@ export async function getBookingForCustomer(token: string, caller: Caller | null
   const raw = snap.data() as Booking & { manageTokenHash?: string };
   const byToken = secret != null && raw.manageTokenHash === sha256(secret);
   const byUid = caller != null && raw.customerUid === caller.uid;
-  const staff = caller != null && roleOf(venue, caller.uid) != null;
+  const staff = caller != null && await venueRole(venue, caller.uid) != null;
   if (!byToken && !byUid && !staff) throw forbidden('Open this booking from your booking link.');
   const b = publicBooking({ ...raw, id: bookingId });
   return {
@@ -1108,17 +1120,27 @@ export async function myBookings(caller: Caller) {
 
 export async function myVenues(caller: Caller) {
   const col = adminDb.collection(VENUE_COLLECTIONS.venues);
-  const [o, m, s] = await Promise.all([
+  // Old role lists first, then organisation memberships; a venue found both ways keeps the higher role.
+  const [o, m, s, grants] = await Promise.all([
     col.where('ownerId', '==', caller.uid).limit(20).get(),
     col.where('managerIds', 'array-contains', caller.uid).limit(20).get(),
     col.where('staffIds', 'array-contains', caller.uid).limit(20).get(),
+    myGrants(caller.uid),
   ]);
+  const byOrg = await Promise.all(grants.map((g) => col.where('orgId', '==', g.orgId).limit(50).get()));
+  const found: [QueryDocumentSnapshot, Role | null][] = [
+    ...o.docs.map((d) => [d, 'owner'] as [typeof d, Role]),
+    ...m.docs.map((d) => [d, 'manager'] as [typeof d, Role]),
+    ...s.docs.map((d) => [d, 'staff'] as [typeof d, Role]),
+    ...byOrg.flatMap((q, i) => q.docs.map((d) => [d, roleAtVenue(grants[i].grant, d.id)] as [typeof d, Role | null])),
+  ];
   const seen = new Map<string, { id: string; slug: string; name: string; role: VenueRole; area: string; courts: { id: string; name: string; active: boolean }[] }>();
-  for (const [docs, role] of [[o.docs, 'owner'], [m.docs, 'manager'], [s.docs, 'staff']] as const) {
-    for (const d of docs) {
-      const v = d.data() as Venue;
-      if (!seen.has(d.id)) seen.set(d.id, { id: d.id, slug: v.slug, name: v.name, area: v.area, role, courts: v.courts.map((c) => ({ id: c.id, name: c.name, active: c.active })) });
-    }
+  for (const [d, role] of found) {
+    if (!role) continue;
+    const prev = seen.get(d.id);
+    if (prev && atLeast(prev.role, role)) continue;
+    const v = d.data() as Venue;
+    seen.set(d.id, { id: d.id, slug: v.slug, name: v.name, area: v.area, role, courts: v.courts.map((c) => ({ id: c.id, name: c.name, active: c.active })) });
   }
   return [...seen.values()];
 }
@@ -1129,7 +1151,7 @@ export async function myVenues(caller: Caller) {
 
 export async function connectPayments(caller: Caller, venueId: string, input: z.output<typeof connectPaymentsSchema>) {
   const v = await loadVenue(venueId);
-  requireRole(v, caller, 'owner');
+  await requireRole(v, caller, 'owner');
   const provider = providerFor(input.provider);
   if (!provider) throw badRequest('That payment provider is not available.');
   const creds = { apiKey: input.apiKey, webhookSecret: input.webhookSecret, accountId: input.accountId };
@@ -1145,7 +1167,7 @@ export async function connectPayments(caller: Caller, venueId: string, input: z.
 
 export async function disconnectPayments(caller: Caller, venueId: string) {
   const v = await loadVenue(venueId);
-  requireRole(v, caller, 'owner');
+  await requireRole(v, caller, 'owner');
   await adminDb.collection(VENUE_COLLECTIONS.venueSecrets).doc(venueId).delete();
   await venueRef(venueId).update({ paymentsConnected: false, paymentProvider: null, updatedAt: Date.now() });
   await touchVenue(venueId);
@@ -1172,7 +1194,7 @@ export async function collectPayment(
   opts: { asCustomer: boolean; origin: string },
 ) {
   const venue = await loadVenue(venueId);
-  const staff = caller ? roleOf(venue, caller.uid) : null;
+  const staff = caller ? await venueRole(venue, caller.uid) : null;
   if (!opts.asCustomer && !staff) throw forbidden('Only venue staff can do that.');
   const snap = await bookingsRef(venueId).doc(bookingId).get();
   if (!snap.exists) throw notFound('Booking not found.');
@@ -1304,7 +1326,8 @@ export async function venueCron() {
   }
   const old = await adminDb.collectionGroup('bookings').where('endAt', '<=', now - 365 * 24 * HOUR).limit(500).get();
   for (const d of old.docs) if (d.data().customerPhone) await d.ref.update({ customerPhone: null });
-  return { expired, completed, reconciled };
+  const orgs = await migrateVenuesToOrgs().catch((err) => { console.error('org migration failed', err); return null; });
+  return { expired, completed, reconciled, orgs };
 }
 
 /* ------------------------------------------------------------------ */
@@ -1326,7 +1349,7 @@ export async function linkCompetitionVenue(caller: Caller, competitionId: string
   if (!compOrganizer(c, caller.uid)) throw forbidden();
   if (venueId) {
     const v = await loadVenue(venueId);
-    requireRole(v, caller, 'manager');
+    await requireRole(v, caller, 'manager');
     await compRef(competitionId).update({ venueId, venueName: v.name, venueSlug: v.slug, updatedAt: Date.now() });
   } else {
     await compRef(competitionId).update({ venueId: null, venueName: null, venueSlug: null, updatedAt: Date.now() });
@@ -1340,7 +1363,7 @@ export async function autoSchedule(caller: Caller, competitionId: string, opts: 
   if (!compOrganizer(c, caller.uid)) throw forbidden();
   if (c.status !== 'active') throw badRequest('Start the competition first so fixtures exist.');
   const venue = await loadVenue(opts.venueId);
-  requireRole(venue, caller, 'manager');
+  await requireRole(venue, caller, 'manager');
   if (opts.windowTo <= opts.windowFrom) throw badRequest('The time window is empty.');
 
   const mSnap = await matchesRef(competitionId).get();
@@ -1456,7 +1479,7 @@ export async function addPhoto(
   input: { lg: Uint8Array; md: Uint8Array; th: Uint8Array; lqip: string; color: string; w: number; h: number; alt: string },
 ) {
   const v = await loadVenue(venueId);
-  requireRole(v, caller, 'manager');
+  await requireRole(v, caller, 'manager');
   const { sniffImage } = await import('@/lib/venues/photos');
   const types = { lg: sniffImage(input.lg), md: sniffImage(input.md), th: sniffImage(input.th) };
   if (!types.lg || !types.md || !types.th) throw badRequest('Photos must be WebP or JPEG.');
@@ -1482,7 +1505,7 @@ export async function addPhoto(
 
 export async function deletePhoto(caller: Caller, venueId: string, pid: string) {
   const v = await loadVenue(venueId);
-  requireRole(v, caller, 'manager');
+  await requireRole(v, caller, 'manager');
   await venueRef(venueId).update({ photos: (v.photos ?? []).filter((p) => p.id !== pid), updatedAt: Date.now() });
   await Promise.all((['lg', 'md', 'th'] as const).map((k) => photoDoc(venueId, pid, k).delete()));
   await touchVenue(venueId);
@@ -1490,7 +1513,7 @@ export async function deletePhoto(caller: Caller, venueId: string, pid: string) 
 
 export async function updatePhotos(caller: Caller, venueId: string, order: string[], alts: Record<string, string>) {
   const v = await loadVenue(venueId);
-  requireRole(v, caller, 'manager');
+  await requireRole(v, caller, 'manager');
   const byId = new Map((v.photos ?? []).map((p) => [p.id, p]));
   const ordered = [...order.filter((id) => byId.has(id)), ...(v.photos ?? []).map((p) => p.id).filter((id) => !order.includes(id))]
     .map((id) => ({ ...byId.get(id)!, ...(alts[id] !== undefined ? { alt: alts[id].slice(0, 120) } : {}) }));

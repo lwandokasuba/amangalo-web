@@ -7,6 +7,7 @@ import { Field, Input, Select } from '@/components/ui/field';
 import { Notice } from '@/components/ui/notice';
 import { Pill } from '@/components/ui/status';
 import { Sheet } from '@/components/ui/sheet';
+import { can, type Role } from '@/lib/access';
 import { api, ApiError, QueuedError, errorMessage } from '@/lib/client/api';
 import { cancelText, confirmationText, guessNetwork, reminderText, waLink } from '@/lib/venues/messages';
 import { formatKwacha } from '@/lib/venues/pricing';
@@ -19,7 +20,7 @@ import type { DeskBooking } from './types';
 import { METHOD_LABEL } from './shared';
 
 export default function BookingSheet({ venue, booking: b, role, dayBookings, onClose, onDone, onOpenSeries }: {
-  venue: Venue; booking: DeskBooking; role: 'owner' | 'manager' | 'staff'; dayBookings: DeskBooking[];
+  venue: Venue; booking: DeskBooking; role: Role; dayBookings: DeskBooking[];
   onClose: () => void; onDone: () => void; onOpenSeries: (seriesId: string) => void;
 }) {
   const [mode, setMode] = useState<'move' | 'swap' | null>(null);
@@ -104,7 +105,7 @@ export default function BookingSheet({ venue, booking: b, role, dayBookings, onC
                   <span className={p.voided ? 'text-fg-3 line-through' : ''}>{formatKwacha(p.amount)} · {METHOD_LABEL[p.method]}{p.ref ? ` · ${p.ref}` : ''}</span>
                   <span className="flex items-center gap-2 text-fg-3">
                     {p.byName} · {new Date(p.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                    {!p.voided && role !== 'staff' ? (
+                    {!p.voided && can(role, 'money') ? (
                       <button type="button" className="text-live underline underline-offset-2" onClick={() => {
                         const why = window.prompt('Why void this payment?');
                         if (why) void run('void', 'void-payment', { paymentId: p.id, reason: why });
