@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  atLeast, bookingForRole, can, deskSummary, grantsFromLegacy, grantVenue, higher, legacyRole, normaliseGrant, revokeVenue, roleAtVenue,
+  atLeast, bookingForRole, can, deskSummary, grantsFromLegacy, grantVenue, higher, legacyRole, revokeVenue, roleAtVenue,
 } from '@/lib/access';
 import type { PaymentEntry } from '@/lib/venues';
 
@@ -26,30 +26,36 @@ describe('roles', () => {
 });
 
 describe('member grants', () => {
-  it('owners always cover every venue', () => {
-    expect(normaliseGrant({ role: 'owner', venueIds: ['a'] })).toEqual({ role: 'owner', venueIds: null });
-    expect(roleAtVenue({ role: 'owner', venueIds: ['a'] }, 'b')).toBe('owner');
+  const m = (venueRoles: Record<string, 'manager' | 'staff'>, owner = false) => ({ owner, venueRoles });
+
+  it('owners run every venue', () => {
+    expect(roleAtVenue(m({}, true), 'any')).toBe('owner');
+    expect(grantVenue(m({ a: 'staff' }), 'owner', 'b')).toEqual(m({ a: 'staff' }, true));
   });
 
-  it('scopes managers and staff to their venues', () => {
-    expect(roleAtVenue({ role: 'manager', venueIds: ['a'] }, 'a')).toBe('manager');
-    expect(roleAtVenue({ role: 'manager', venueIds: ['a'] }, 'b')).toBeNull();
-    expect(roleAtVenue({ role: 'staff', venueIds: null }, 'b')).toBe('staff');
+  it('keeps a separate role at each venue', () => {
+    const g = m({ a: 'staff', b: 'manager' });
+    expect(roleAtVenue(g, 'a')).toBe('staff');
+    expect(roleAtVenue(g, 'b')).toBe('manager');
+    expect(roleAtVenue(g, 'c')).toBeNull();
     expect(roleAtVenue(null, 'a')).toBeNull();
   });
 
-  it('adds a venue and keeps the higher role', () => {
-    expect(grantVenue(null, 'staff', 'a')).toEqual({ role: 'staff', venueIds: ['a'] });
-    expect(grantVenue({ role: 'manager', venueIds: ['a'] }, 'staff', 'b')).toEqual({ role: 'manager', venueIds: ['a', 'b'] });
-    expect(grantVenue({ role: 'staff', venueIds: ['a'] }, 'manager', 'a')).toEqual({ role: 'manager', venueIds: ['a'] });
-    expect(grantVenue({ role: 'staff', venueIds: null }, 'staff', 'b')).toEqual({ role: 'staff', venueIds: null });
+  it('a new venue never changes the role at another venue', () => {
+    expect(grantVenue(null, 'staff', 'a')).toEqual(m({ a: 'staff' }));
+    expect(grantVenue(m({ a: 'staff' }), 'manager', 'b')).toEqual(m({ a: 'staff', b: 'manager' }));
+    expect(grantVenue(m({ a: 'manager' }), 'staff', 'b')).toEqual(m({ a: 'manager', b: 'staff' }));
+  });
+
+  it('never lowers a role at the same venue', () => {
+    expect(grantVenue(m({ a: 'manager' }), 'staff', 'a')).toEqual(m({ a: 'manager' }));
+    expect(grantVenue(m({ a: 'staff' }), 'manager', 'a')).toEqual(m({ a: 'manager' }));
   });
 
   it('removes one venue, and the member when none are left', () => {
-    expect(revokeVenue({ role: 'staff', venueIds: ['a', 'b'] }, 'a', ['a', 'b'])).toEqual({ role: 'staff', venueIds: ['b'] });
-    expect(revokeVenue({ role: 'staff', venueIds: ['a'] }, 'a', ['a', 'b'])).toBeNull();
-    expect(revokeVenue({ role: 'manager', venueIds: null }, 'a', ['a', 'b', 'c'])).toEqual({ role: 'manager', venueIds: ['b', 'c'] });
-    expect(revokeVenue({ role: 'owner', venueIds: null }, 'a', ['a'])).toEqual({ role: 'owner', venueIds: null });
+    expect(revokeVenue(m({ a: 'staff', b: 'manager' }), 'a')).toEqual(m({ b: 'manager' }));
+    expect(revokeVenue(m({ a: 'staff' }), 'a')).toBeNull();
+    expect(revokeVenue(m({}, true), 'a')).toEqual(m({}, true));
   });
 });
 

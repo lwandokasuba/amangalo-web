@@ -21,7 +21,7 @@ import { joinCode, randomSuffix, searchKeywords, secretToken, sha256, slugify } 
 import { PaymentError, providerFor, type Network } from './payments';
 import { decryptCreds, encryptCreds } from './payments/secrets';
 import { compRef, matchesRef, participantsRef } from './repo';
-import { createSoloOrg, migrateVenuesToOrgs, myGrants, prepareGrant, revokeFromVenue, venueRole } from './orgService';
+import { createOrg, forgetVenue, migrateVenuesToOrgs, myGrants, ownedOrgId, prepareGrant, prepareRevoke, venueRole } from './orgService';
 import { rateLimit, touchCompetition } from './shared';
 import {
   bookingsRef, dayRef, paymentsRef, seriesRef, touchVenue, VENUE_COLLECTIONS, venueRef,
@@ -101,8 +101,10 @@ export async function createVenue(caller: Caller, input: z.output<typeof createV
           tx.get(adminDb.collection(VENUE_COLLECTIONS.venueCodes).doc(code)),
         ]);
         if (s.exists || c.exists) throw conflict('retry');
+        // A second venue joins the organisation its owner already has.
+        const owned = await ownedOrgId(tx, caller.uid);
         const ownerName = caller.isAnonymous ? 'Venue owner' : caller.name;
-        const orgId = createSoloOrg(tx, { uid: caller.uid, name: ownerName }, input.name, now);
+        const orgId = owned ?? createOrg(tx, { uid: caller.uid, name: ownerName }, input.name, true, now);
         const venue: Omit<Venue, 'id'> & { keywords: string[] } = {
           slug, code, name: input.name, area: input.area, city: input.city, address: '', description: '',
           sports: input.sports, phone: input.phone, whatsapp: input.phone, timezone: 'Africa/Lusaka', slotMinutes: 60,
@@ -162,6 +164,7 @@ export async function deleteVenue(caller: Caller, id: string) {
     adminDb.collection(VENUE_COLLECTIONS.venueSecrets).doc(id).delete(),
     ...(v.photos ?? []).flatMap((p) => (['lg', 'md', 'th'] as const).map((k) => photoDoc(id, p.id, k).delete())),
   ]);
+  if (v.orgId) await forgetVenue(v.orgId, id);
   await touchVenue(id);
 }
 
@@ -863,9 +866,10 @@ async function leaguesAt(venueId: string) {
 
 export async function getSeries(caller: Caller, venueId: string, sid: string) {
   const venue = await loadVenue(venueId);
-  await requireRole(venue, caller, 'staff');
+  const role = await requireRole(venue, caller, 'staff');
   const [series, sessions, leagues] = await Promise.all([loadSeries(venueId, sid), sessionsOf(venueId, sid), leaguesAt(venueId)]);
-  return { series, totals: seriesTotals(sessions, Date.now()), sessions: sessions.map(publicBooking), leagues };
+  // Totals stay: front desk collects what a regular owes. Payment entries follow the role, as on the desk.
+  return { series, totals: seriesTotals(sessions, Date.now()), sessions: sessions.map((b) => bookingForRole(publicBooking(b), role, caller.uid)), leagues };
 }
 
 export async function seriesAction(caller: Caller, venueId: string, sid: string, input: z.output<typeof seriesActionSchema>) {
@@ -1013,14 +1017,15 @@ export async function acceptVenueInvite(caller: Caller, token: string) {
 export async function removeVenueMember(caller: Caller, venueId: string, uid: string) {
   const v = await loadVenue(venueId);
   if (caller.uid !== uid) await requireRole(v, caller, (await venueRole(v, uid)) === 'manager' ? 'owner' : 'manager');
-  if (v.orgId) {
-    const orgVenues = await adminDb.collection(VENUE_COLLECTIONS.venues).where('orgId', '==', v.orgId).select().get();
-    await revokeFromVenue(v.orgId, uid, venueId, orgVenues.docs.map((d) => d.id));
-  }
-  await venueRef(venueId).update({
-    managerIds: (v.managerIds ?? []).filter((x) => x !== uid),
-    staffIds: (v.staffIds ?? []).filter((x) => x !== uid),
-    updatedAt: Date.now(),
+  await adminDb.runTransaction(async (tx) => {
+    const fresh = await loadVenue(venueId, tx);
+    const revoke = fresh.orgId ? await prepareRevoke(tx, fresh.orgId, uid, venueId) : null;
+    revoke?.();
+    tx.update(venueRef(venueId), {
+      managerIds: (fresh.managerIds ?? []).filter((x) => x !== uid),
+      staffIds: (fresh.staffIds ?? []).filter((x) => x !== uid),
+      updatedAt: Date.now(),
+    });
   });
   await touchVenue(venueId);
 }
@@ -1074,9 +1079,11 @@ export async function getBookingForCustomer(token: string, caller: Caller | null
   const raw = snap.data() as Booking & { manageTokenHash?: string };
   const byToken = secret != null && raw.manageTokenHash === sha256(secret);
   const byUid = caller != null && raw.customerUid === caller.uid;
-  const staff = caller != null && await venueRole(venue, caller.uid) != null;
-  if (!byToken && !byUid && !staff) throw forbidden('Open this booking from your booking link.');
-  const b = publicBooking({ ...raw, id: bookingId });
+  const role = caller ? await venueRole(venue, caller.uid) : null;
+  if (!byToken && !byUid && !role) throw forbidden('Open this booking from your booking link.');
+  const own = publicBooking({ ...raw, id: bookingId });
+  // The booker sees all their payments; staff who open it as staff see what their role allows.
+  const b = byToken || byUid || !role ? own : bookingForRole(own, role, caller!.uid);
   return {
     venue: {
       id: venue.id, slug: venue.slug, name: venue.name, address: venue.address, area: venue.area, whatsapp: venue.whatsapp, phone: venue.phone,

@@ -123,12 +123,14 @@ export function Desk({ venue, today, dates, welcome }: { venue: DeskVenue; today
 
       <div className="grid grid-cols-3 divide-x divide-border rounded-md border border-border text-center">
         <Stat label="Booked" value={`${bookedSlots}/${totalSlots}`} />
-        {data?.summary.kind === 'cash' ? (
+        {!data ? (
+          <div className="col-span-2" aria-hidden />
+        ) : data.summary.kind === 'cash' ? (
           <div className="col-span-2"><Stat label="Cash you took" value={formatKwacha(data.summary.cashTaken)} /></div>
         ) : (
           <>
-            <Stat label="Due today" value={formatKwacha(data?.summary.expected ?? 0)} />
-            <Stat label="Paid so far" value={formatKwacha(data?.summary.collected ?? 0)} />
+            <Stat label="Due today" value={formatKwacha(data.summary.expected)} />
+            <Stat label="Paid so far" value={formatKwacha(data.summary.collected)} />
           </>
         )}
       </div>

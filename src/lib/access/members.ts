@@ -2,7 +2,8 @@ import { higher, type Role } from './roles';
 
 /**
  * Every venue belongs to an organisation. A solo owner's organisation is created for them and never shown.
- * A member has one role; `venueIds: null` means every venue in the organisation (always true for owners).
+ * Owners run every venue. Everyone else has a role per venue, so a person can be a manager at one venue
+ * and front desk at another.
  */
 export interface Org {
   id: string;
@@ -14,44 +15,38 @@ export interface Org {
   updatedAt: number;
 }
 
-export interface OrgMember {
+export type VenueRoles = Record<string, Exclude<Role, 'owner'>>;
+
+export interface MemberGrant {
+  owner: boolean;
+  venueRoles: VenueRoles;
+}
+
+export interface OrgMember extends MemberGrant {
   uid: string;
-  role: Role;
-  venueIds: string[] | null;
   name: string;
   addedAt: number;
   addedBy: string | null;
 }
 
-export type MemberGrant = Pick<OrgMember, 'role' | 'venueIds'>;
-
-/** Owners always cover every venue, whatever was stored. */
-export function normaliseGrant(g: MemberGrant): MemberGrant {
-  if (g.role === 'owner' || g.venueIds === null) return { role: g.role, venueIds: null };
-  return { role: g.role, venueIds: [...new Set(g.venueIds)].sort() };
-}
-
 export function roleAtVenue(g: MemberGrant | null | undefined, venueId: string): Role | null {
   if (!g) return null;
-  const n = normaliseGrant(g);
-  return n.venueIds === null || n.venueIds.includes(venueId) ? n.role : null;
+  return g.owner ? 'owner' : (g.venueRoles[venueId] ?? null);
 }
 
-/** Add a venue to a member. A member keeps one role: the higher of what they had and what they're given. */
+/** Give a member a role at one venue. Never lowers a role they already have there. */
 export function grantVenue(existing: MemberGrant | null | undefined, role: Role, venueId: string): MemberGrant {
-  if (!existing) return normaliseGrant({ role, venueIds: [venueId] });
-  const next = higher(existing.role, role)!;
-  const venueIds = existing.venueIds === null ? null : [...existing.venueIds, venueId];
-  return normaliseGrant({ role: next, venueIds });
+  const base: MemberGrant = existing ?? { owner: false, venueRoles: {} };
+  if (role === 'owner') return { owner: true, venueRoles: { ...base.venueRoles } };
+  const next = higher(base.venueRoles[venueId] ?? null, role) as Exclude<Role, 'owner'>;
+  return { owner: base.owner, venueRoles: { ...base.venueRoles, [venueId]: next } };
 }
 
-/** Take one venue away. Returns null when the member has no venues left. Owners can't lose single venues. */
-export function revokeVenue(existing: MemberGrant, venueId: string, allVenueIds: string[]): MemberGrant | null {
-  const n = normaliseGrant(existing);
-  if (n.role === 'owner') return n;
-  const from = n.venueIds ?? allVenueIds;
-  const left = from.filter((id) => id !== venueId);
-  return left.length ? normaliseGrant({ role: n.role, venueIds: left }) : null;
+/** Take one venue away. Returns null when the member has nothing left. Owners keep every venue. */
+export function revokeVenue(existing: MemberGrant, venueId: string): MemberGrant | null {
+  if (existing.owner) return existing;
+  const { [venueId]: _gone, ...rest } = existing.venueRoles;
+  return Object.keys(rest).length ? { owner: false, venueRoles: rest } : null;
 }
 
 /** The role lists stored on venues before organisations. Read as a fallback for one release. */
