@@ -97,8 +97,12 @@ export interface Venue {
   ownerId: string;
   ownerName: string;
   ownerIsAnonymous: boolean;
-  managerIds: string[];
-  staffIds: string[];
+  /**
+   * Role lists from before organisations. The venue doc is public, so these uids are removed by the
+   * migration once the venue's organisation holds the same roles; nothing writes them on migrated venues.
+   */
+  managerIds?: string[];
+  staffIds?: string[];
   visibility: 'public' | 'unlisted';
   status: 'active' | 'paused';
   createdAt: number;

@@ -1,11 +1,11 @@
 import 'server-only';
 import { FieldValue, type Transaction } from 'firebase-admin/firestore';
 import {
-  byRank, grantsFromLegacy, grantVenue, legacyRole, revokeVenue, roleAtVenue, type MemberGrant, type Org, type OrgMember, type Role,
+  byRank, grantsFromLegacy, grantVenue, legacyRole, needsMigration, revokeVenue, roleAtVenue, type LegacyVenueState, type MemberGrant, type Org, type OrgMember, type Role,
 } from '@/lib/access';
 import type { Venue } from '@/lib/venues';
 import { adminDb } from './firebaseAdmin';
-import { memberRef, membersRef, newOrgId, orgIdsOf, orgRef, userAccessRef } from './orgRepo';
+import { memberRef, membersRef, newOrgId, orgIdsOf, orgRef, paymentAccountsRef, userAccessRef } from './orgRepo';
 import { COLLECTIONS } from './repo';
 import { VENUE_COLLECTIONS, venueRef } from './venueRepo';
 
@@ -104,49 +104,63 @@ export async function forgetVenue(orgId: string, venueId: string) {
 }
 
 const MIGRATION_DONE = () => adminDb.collection('meta').doc('orgMigration');
+/** 1: venues moved into organisations. 2: their public role lists dropped and their own MoMo keys moved into an organisation account. */
+const MIGRATION_VERSION = 2;
 
 /**
- * Give every venue created before organisations an organisation: the one its owner owns, else a new one,
- * with the venue's managers and staff as members of that venue. Safe to run again; each venue moves in its
- * own transaction. Runs from the venue cron and stops reading once every venue has moved.
+ * Bring venues from before organisations up to date: give each one an organisation (the one its owner owns,
+ * else a new one) with its managers and staff as members, drop the uids from the public venue doc, and move
+ * its own MoMo keys into an organisation account. Safe to run again; each venue moves in its own transaction.
+ * Runs from the venue cron and stops reading once a run has handled every venue left.
  */
 export async function migrateVenuesToOrgs(limit = 100): Promise<{ migrated: number; left: number } | null> {
-  if ((await MIGRATION_DONE().get()).data()?.done) return null;
-  const all = await adminDb.collection(VENUE_COLLECTIONS.venues).select('orgId').get();
-  const todo = all.docs.filter((d) => !d.get('orgId')).map((d) => d.id);
+  if (((await MIGRATION_DONE().get()).data()?.version ?? 0) >= MIGRATION_VERSION) return null;
+  const all = await adminDb.collection(VENUE_COLLECTIONS.venues)
+    .select('orgId', 'managerIds', 'staffIds', 'paymentsConnected', 'paymentAccountId').get();
+  const todo = all.docs.filter((d) => needsMigration(d.data() as LegacyVenueState)).map((d) => d.id);
   let migrated = 0;
   for (const id of todo.slice(0, limit)) {
-    if (await migrateVenue(id)) migrated += 1;
+    await migrateVenue(id);
+    migrated += 1;
   }
-  const left = Math.max(0, todo.length - migrated);
-  if (left === 0) await MIGRATION_DONE().set({ done: true, at: Date.now() });
+  const left = todo.length - migrated;
+  if (left === 0) await MIGRATION_DONE().set({ done: true, version: MIGRATION_VERSION, at: Date.now() });
   return { migrated, left };
 }
 
 /** Profile names (users/{uid}.displayName), the same names the rest of the app shows. */
 async function displayNames(uids: string[]): Promise<Map<string, string>> {
+  if (!uids.length) return new Map();
   const snaps = await adminDb.getAll(...uids.map((uid) => adminDb.collection(COLLECTIONS.users).doc(uid)));
   return new Map(snaps.map((d) => [d.id, (d.data()?.displayName as string | undefined) ?? '']));
 }
 
-async function migrateVenue(id: string): Promise<boolean> {
+async function migrateVenue(id: string): Promise<void> {
   const peek = (await venueRef(id).get()).data() as Venue | undefined;
-  if (!peek || peek.orgId) return false;
+  if (!peek) return;
   const names = await displayNames(grantsFromLegacy({ ...peek, id }).map((g) => g.uid));
-  return adminDb.runTransaction(async (tx) => {
+  await adminDb.runTransaction(async (tx) => {
     const snap = await tx.get(venueRef(id));
     const v = snap.data() as Venue | undefined;
-    if (!v || v.orgId) return false;
-    const grants = grantsFromLegacy({ ...v, id });
-    const owned = await ownedOrgId(tx, v.ownerId);
+    if (!v || !needsMigration(v)) return;
+    const secretRef = adminDb.collection(VENUE_COLLECTIONS.venueSecrets).doc(id);
+    const owned = v.orgId ? null : await ownedOrgId(tx, v.ownerId);
+    const secret = v.paymentsConnected && !v.paymentAccountId ? await tx.get(secretRef) : null;
     const now = Date.now();
-    const team = grants.filter((g) => g.uid !== v.ownerId);
-    const orgId = owned ?? newOrgId();
+    const orgId = v.orgId ?? owned ?? newOrgId();
+    // grantVenue never lowers a role, so members already moved keep any later promotion.
+    const team = grantsFromLegacy({ ...v, id }).filter((g) => g.uid !== v.ownerId);
     const writes = await Promise.all(team.map((g) => prepareGrant(tx, orgId, { uid: g.uid, name: names.get(g.uid) ?? '' }, g.role, id, null, now)));
-    if (!owned) createOrg(tx, { uid: v.ownerId, name: v.ownerName }, v.name, team.length === 0, now, orgId);
+    if (!v.orgId && !owned) createOrg(tx, { uid: v.ownerId, name: v.ownerName }, v.name, team.length === 0, now, orgId);
     writes.forEach((w) => w());
-    tx.update(snap.ref, { orgId });
-    return true;
+    const patch: Record<string, unknown> = { orgId, managerIds: FieldValue.delete(), staffIds: FieldValue.delete() };
+    if (secret?.exists) {
+      const account = paymentAccountsRef(orgId).doc();
+      tx.create(account, { ...secret.data(), label: `${v.name} MoMo`, createdAt: now, createdBy: null });
+      tx.delete(secretRef);
+      patch.paymentAccountId = account.id;
+    }
+    tx.update(snap.ref, patch);
   });
 }
 

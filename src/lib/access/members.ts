@@ -75,3 +75,17 @@ export function grantsFromLegacy(v: LegacyVenueRoles & { id: string }): { uid: s
   out.set(v.ownerId, 'owner');
   return [...out].map(([uid, role]) => ({ uid, role, venueId: v.id }));
 }
+
+/** What the org migration looks at on a venue doc. */
+export interface LegacyVenueState {
+  orgId?: string;
+  managerIds?: string[];
+  staffIds?: string[];
+  paymentsConnected?: boolean;
+  paymentAccountId?: string | null;
+}
+
+/** Whether a venue still has something from before organisations: no organisation, public role lists, or its own MoMo keys. */
+export function needsMigration(v: LegacyVenueState): boolean {
+  return !v.orgId || v.managerIds !== undefined || v.staffIds !== undefined || Boolean(v.paymentsConnected && !v.paymentAccountId);
+}

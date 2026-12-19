@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  atLeast, bookingForRole, can, deskSummary, grantsFromLegacy, grantVenue, higher, legacyRole, revokeVenue, roleAtVenue,
+  atLeast, bookingForRole, can, deskSummary, grantsFromLegacy, grantVenue, higher, legacyRole, needsMigration, revokeVenue, roleAtVenue,
 } from '@/lib/access';
 import type { BookingStatus, PaymentEntry } from '@/lib/venues';
 
@@ -97,5 +97,16 @@ describe('desk money by role', () => {
     ];
     expect(deskSummary(list, 'owner', 'o')).toEqual({ kind: 'money', expected: 500, collected: 450 });
     expect(deskSummary(list, 'staff', 'grace')).toEqual({ kind: 'cash', cashTaken: 300 });
+  });
+});
+
+describe('org migration', () => {
+  it('runs until a venue has an organisation, no public role lists and no keys of its own', () => {
+    expect(needsMigration({})).toBe(true);
+    expect(needsMigration({ orgId: 'o' })).toBe(false);
+    expect(needsMigration({ orgId: 'o', managerIds: [] })).toBe(true);
+    expect(needsMigration({ orgId: 'o', staffIds: ['s'] })).toBe(true);
+    expect(needsMigration({ orgId: 'o', paymentsConnected: true })).toBe(true);
+    expect(needsMigration({ orgId: 'o', paymentsConnected: true, paymentAccountId: 'a' })).toBe(false);
   });
 });

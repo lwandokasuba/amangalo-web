@@ -119,7 +119,7 @@ export async function createVenue(caller: Caller, input: z.output<typeof createV
           bookingMode: 'request', holdMinutes: 60, advanceDays: 30, cancelCutoffHours: 6, deposit: null, payTo: input.phone,
           paymentsConnected: false, paymentProvider: null,
           orgId, ownerId: caller.uid, ownerName, ownerIsAnonymous: caller.isAnonymous,
-          managerIds: [], staffIds: [], visibility: 'public', status: 'active', createdAt: now, updatedAt: now,
+          visibility: 'public', status: 'active', createdAt: now, updatedAt: now,
           keywords: searchKeywords(`${input.name} ${input.area} ${input.city}`),
         };
         tx.create(adminDb.collection(VENUE_COLLECTIONS.venueSlugs).doc(slug), { venueId: id });
@@ -1025,8 +1025,8 @@ export async function acceptVenueInvite(caller: Caller, token: string) {
     const grant = had ? null : await prepareGrant(tx, v.orgId ?? null, caller, inv.role, v.id, caller.uid, now);
     tx.update(ref, { used: true, usedBy: caller.uid });
     if (grant) {
-      // Old role lists are still written for one release so that un-migrated readers keep working.
-      tx.update(venueRef(v.id), { [inv.role === 'manager' ? 'managerIds' : 'staffIds']: FieldValue.arrayUnion(caller.uid), updatedAt: now });
+      // A venue the migration hasn't reached yet has only its old role lists; the migration moves them over.
+      if (!v.orgId) tx.update(venueRef(v.id), { [inv.role === 'manager' ? 'managerIds' : 'staffIds']: FieldValue.arrayUnion(caller.uid), updatedAt: now });
       grant();
     }
     return v;
@@ -1042,11 +1042,10 @@ export async function removeVenueMember(caller: Caller, venueId: string, uid: st
     const fresh = await loadVenue(venueId, tx);
     const revoke = fresh.orgId ? await prepareRevoke(tx, fresh.orgId, uid, venueId) : null;
     revoke?.();
-    tx.update(venueRef(venueId), {
-      managerIds: (fresh.managerIds ?? []).filter((x) => x !== uid),
-      staffIds: (fresh.staffIds ?? []).filter((x) => x !== uid),
-      updatedAt: Date.now(),
-    });
+    const legacy = fresh.managerIds || fresh.staffIds
+      ? { managerIds: FieldValue.arrayRemove(uid), staffIds: FieldValue.arrayRemove(uid) }
+      : {};
+    tx.update(venueRef(venueId), { ...legacy, updatedAt: Date.now() });
   });
   await touchVenue(venueId);
 }
