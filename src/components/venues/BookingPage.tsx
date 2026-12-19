@@ -1,5 +1,6 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeftRight, CalendarClock, CalendarPlus, Share2 } from 'lucide-react';
@@ -10,13 +11,18 @@ import { Pill } from '@/components/ui/status';
 import { api, ApiError, track, errorMessage } from '@/lib/client/api';
 import { idToken } from '@/lib/client/session';
 import { cn } from '@/lib/cn';
-import { guessNetwork, requestText, teamShareText, waLink } from '@/lib/venues/messages';
+import { requestText, teamShareText, waLink } from '@/lib/venues/messages';
 import { formatKwacha } from '@/lib/venues/pricing';
 import { addDays, fmtDate, fmtRange, todayIn } from '@/lib/venues/time';
-import type { Booking, BookingStatus } from '@/lib/venues/types';
+import type { Booking } from '@/lib/venues/types';
 import { rememberBooking } from './RequestSheet';
 import { SlotChooser, type ChosenSlot } from './SlotChooser';
 import { useVenueLive } from './useVenueLive';
+import { STATUS_TEXT } from './statusText';
+import { pollVenuePayment } from '@/lib/client/payments';
+
+/** Only bookings waiting on a deposit need the payment form. */
+const MomoPay = dynamic(() => import('@/components/momo/MomoPay').then((m) => m.MomoPay), { ssr: false });
 
 interface SwapSlot { offerId: string; id: string; name: string; date: string; startMin: number; endMin: number; price: number; court: string }
 interface Data {
@@ -27,17 +33,6 @@ interface Data {
   swaps: { incoming: SwapSlot[]; outgoing: SwapSlot[] };
   venueSlot: { slotMinutes: number; advanceDays: number };
 }
-
-export const STATUS_TEXT: Record<BookingStatus, { label: string; tone: 'neutral' | 'accent' | 'success' | 'warning' | 'live' }> = {
-  pending: { label: 'Waiting for the venue', tone: 'accent' },
-  awaiting_payment: { label: 'Pay deposit to confirm', tone: 'warning' },
-  confirmed: { label: 'Confirmed', tone: 'success' },
-  completed: { label: 'Played', tone: 'neutral' },
-  cancelled: { label: 'Cancelled', tone: 'live' },
-  no_show: { label: 'No-show', tone: 'live' },
-  expired: { label: 'Expired', tone: 'neutral' },
-  declined: { label: 'Declined', tone: 'live' },
-};
 
 export function BookingPage({ token }: { token: string }) {
   const [data, setData] = useState<Data | null>(null);
@@ -97,7 +92,7 @@ function BookingView({ data, token, origin, reload }: { data: Data; token: strin
     <div className="mx-auto max-w-md space-y-5">
       <div>
         <Pill tone={s.tone} dot>{s.label}</Pill>
-        <h1 className="mt-2 text-xl font-semibold">{court} at {venue.name}</h1>
+        <h1 className="mt-2 font-display text-xl font-bold tracking-tight">{court} at {venue.name}</h1>
         <p className="mt-1 text-md text-fg-2">{fmtDate(b.date, { weekday: 'long', day: 'numeric', month: 'long' })} · <span className="tnum">{fmtRange(b.startMin, b.endMin)}</span></p>
         <p className="text-sm text-fg-3">{[venue.address, venue.area].filter(Boolean).join(', ')} · Ref <span className="font-mono text-fg-2">{b.code}</span></p>
       </div>
@@ -118,7 +113,15 @@ function BookingView({ data, token, origin, reload }: { data: Data; token: strin
 
       {b.status === 'awaiting_payment' && depositOwed > 0 ? (
         venue.paymentsConnected ? (
-          <PayDeposit token={token} venueId={venue.id} amount={depositOwed} onPaid={reload} />
+          <MomoPay
+            amount={depositOwed}
+            what="deposit"
+            payee={venue.name}
+            pendingId={b.id}
+            start={(phone, network) => api<{ paymentId: string }>(`/api/bookings/${encodeURIComponent(token)}/pay`, { body: { phone, network } }).then((r) => { track('deposit_started', { network }); return r; })}
+            poll={pollVenuePayment(venue.id)}
+            onPaid={() => { track('deposit_paid'); reload(); }}
+          />
         ) : (
           <Notice tone="accent" title={`Pay ${formatKwacha(depositOwed)} deposit`}>
             Send it to <span className="font-medium text-fg">{venue.payTo || venue.phone}</span> with reference <span className="font-mono text-fg">{b.code}</span>, then send the proof.
@@ -153,66 +156,6 @@ function BookingView({ data, token, origin, reload }: { data: Data; token: strin
       ) : null}
       <p className="text-center text-xs text-fg-3">Keep this page: it’s your booking link. <Link href={`/venues/${venue.slug}`} className="underline underline-offset-4">{venue.name}</Link></p>
     </div>
-  );
-}
-
-function PayDeposit({ token, venueId, amount, onPaid }: { token: string; venueId: string; amount: number; onPaid: () => void }) {
-  const [network, setNetwork] = useState<'mtn' | 'airtel' | 'zamtel'>('mtn');
-  const [phone, setPhone] = useState('');
-  const [state, setState] = useState<'idle' | 'sending' | 'waiting' | 'failed'>('idle');
-  const [error, setError] = useState<string | null>(null);
-  const timer = useRef<ReturnType<typeof setInterval>>();
-
-  useEffect(() => () => clearInterval(timer.current), []);
-  useEffect(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem('ama.contact') ?? '{}') as { phone?: string };
-      if (saved.phone) {
-        setPhone(saved.phone);
-        const n = guessNetwork(saved.phone);
-        if (n) setNetwork(n);
-      }
-    } catch { /* ignore */ }
-  }, []);
-
-  const pay = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setState('sending');
-    setError(null);
-    try {
-      const res = await api<{ paymentId: string }>(`/api/bookings/${encodeURIComponent(token)}/pay`, { body: { phone, network } });
-      track('deposit_started', { network });
-      setState('waiting');
-      const started = Date.now();
-      timer.current = setInterval(async () => {
-        const r = await fetch(`/api/venues/${venueId}/payments/${res.paymentId}`, { cache: 'no-store' }).then((x) => x.json()).catch(() => null);
-        if (r?.status === 'successful') { clearInterval(timer.current); track('deposit_paid'); onPaid(); }
-        else if (r?.status === 'failed') { clearInterval(timer.current); setState('failed'); setError('The payment didn’t go through. Check your balance and try again.'); }
-        else if (Date.now() - started > 120000) { clearInterval(timer.current); setState('idle'); setError('Still waiting for your network. If you approved it, this page updates when it arrives.'); }
-      }, 3000);
-    } catch (err) {
-      setState('failed');
-      setError(err instanceof ApiError ? err.message : 'Could not start the payment.');
-    }
-  };
-
-  return (
-    <form onSubmit={pay} className="space-y-3 rounded-md border border-accent/50 bg-accent-soft p-3">
-      <p className="font-medium">Pay {formatKwacha(amount)} deposit by mobile money</p>
-      <div role="radiogroup" aria-label="Network" className="grid grid-cols-3 gap-1.5">
-        {(['mtn', 'airtel', 'zamtel'] as const).map((n) => (
-          <button key={n} type="button" role="radio" aria-checked={network === n} onClick={() => setNetwork(n)}
-            className={cn('h-11 rounded border text-sm', network === n ? 'border-accent bg-bg font-medium' : 'border-border-strong text-fg-2')}>
-            {{ mtn: 'MTN', airtel: 'Airtel', zamtel: 'Zamtel' }[n]}
-          </button>
-        ))}
-      </div>
-      <Field label="Mobile money number" htmlFor="pay-phone"><Input id="pay-phone" type="tel" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="097…" /></Field>
-      {state === 'waiting' ? <Notice tone="accent" title="Check your phone">Approve the prompt and enter your PIN. This page updates by itself.</Notice> : null}
-      {error ? <Notice tone="error">{error}</Notice> : null}
-      <Button type="submit" size="lg" className="w-full" loading={state === 'sending' || state === 'waiting'}>Pay {formatKwacha(amount)}</Button>
-      <p className="text-xs text-fg-3">Paid straight to the venue. Amangalo never holds your money.</p>
-    </form>
   );
 }
 

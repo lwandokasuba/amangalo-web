@@ -12,8 +12,8 @@ export default function robots(): MetadataRoute.Robots {
       userAgent: '*',
       allow: '/',
       disallow: [
-        '/dashboard', '/profile', '/b/', '/invite/', '/venues/invite/', '/c/*/claim/',
-        '/competitions/*/manage', '/venues/*/manage', '/venues/*/desk',
+        '/dashboard', '/profile', '/b/', '/invite/', '/venues/invite/', '/c/*/claim/', '/m/',
+        '/competitions/*/manage', '/venues/*/manage', '/venues/*/desk', '/venues/*/calendar', '/venues/*/people', '/venues/*/money', '/venues/all', '/organise', '/matches', '/bookings', '/following',
       ],
     },
     sitemap: absoluteUrl('/sitemap.xml'),

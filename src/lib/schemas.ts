@@ -118,6 +118,15 @@ export const createVenueSchema = z.object({
   phone: phone.default(''),
 });
 
+const planSchema = z.object({
+  id: z.string().max(20).optional(),
+  name: z.string().trim().min(1).max(40),
+  price: kwacha.min(1),
+  period: z.enum(['week', 'month', 'year']),
+  perks: z.object({ memberRatePct: z.number().int().min(0).max(50), noDeposit: z.boolean() }),
+  active: z.boolean().default(true),
+});
+
 export const updateVenueSchema = z.object({
   name: z.string().trim().min(2).max(60).optional(),
   area: z.string().trim().max(60).optional(),
@@ -143,6 +152,8 @@ export const updateVenueSchema = z.object({
   payTo: z.string().trim().max(80).optional(),
   visibility: z.enum(['public', 'unlisted']).optional(),
   status: z.enum(['active', 'paused']).optional(),
+  features: z.object({ classes: z.boolean(), memberships: z.boolean(), checkIn: z.boolean() }).optional(),
+  plans: z.array(planSchema).max(8).optional(),
 });
 
 export const createBookingSchema = z.object({
@@ -220,7 +231,9 @@ export const connectPaymentsSchema = z.object({
   apiKey: z.string().trim().min(8).max(400),
   webhookSecret: z.string().trim().min(8).max(400),
   accountId: z.string().trim().max(100).default(''),
+  label: z.string().trim().max(40).default(''),
 });
+export const usePaymentAccountSchema = z.object({ accountId: z.string().min(1).max(40) });
 export const autoScheduleSchema = z.object({
   venueId: z.string().min(1).max(40),
   from: dateStr,
@@ -235,3 +248,37 @@ export const autoScheduleSchema = z.object({
   apply: z.boolean().default(false),
   planHash: z.string().max(80).optional(),
 });
+
+/* Memberships, check-in and classes */
+export const addMemberSchema = z.object({
+  requestId: z.string().regex(/^[A-Za-z0-9_-]{12,40}$/),
+  name: z.string().trim().min(1).max(60),
+  phone: phone.optional().nullable(),
+  planId: z.string().min(1).max(20),
+});
+export const updateMemberSchema = z.object({
+  name: z.string().trim().min(1).max(60).optional(),
+  phone: phone.optional().nullable(),
+  planId: z.string().min(1).max(20).optional(),
+});
+export const memberCashSchema = z.object({
+  requestId: z.string().regex(/^[A-Za-z0-9_-]{8,40}$/),
+  amount: kwacha.min(1),
+  method: z.enum(['cash', 'mtn', 'airtel', 'zamtel', 'bank', 'other']),
+  ref: z.string().trim().max(40).default(''),
+});
+export const memberMomoSchema = z.object({ phone: phone.min(9).optional(), network: z.enum(['mtn', 'airtel', 'zamtel']) });
+export const checkInSchema = z.object({ requestId: z.string().regex(/^[A-Za-z0-9_-]{8,40}$/), memberId: z.string().min(1).max(40), at: z.number().int().positive().optional() });
+export const createClassSchema = z.object({
+  requestId: z.string().regex(/^[A-Za-z0-9_-]{12,40}$/),
+  courtId: z.string().min(1).max(20),
+  date: dateStr,
+  startMin: minute,
+  endMin: minute,
+  name: z.string().trim().min(1).max(40),
+  spots: z.number().int().min(1).max(200),
+  price: kwacha,
+  weeks: z.number().int().min(1).max(12).default(1),
+});
+export const takeSpotSchema = z.object({ name: z.string().trim().min(1).max(40), phone: phone.min(9) });
+export const attendeeActionSchema = z.object({ action: z.enum(['check_in', 'paid', 'remove']) });

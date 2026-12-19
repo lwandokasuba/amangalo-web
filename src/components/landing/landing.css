@@ -23,7 +23,7 @@
   --color-accent: oklch(77% 0.155 78); --color-accent-hover: oklch(82% 0.150 80); --color-accent-ink: oklch(15% 0.008 250);
   --color-focus: oklch(77% 0.155 78);
   --font-display: var(--font-saira), "Arial Narrow", sans-serif;
-  --font-body: var(--font-inter, ui-sans-serif), system-ui, sans-serif;
+  --font-body: var(--font-figtree, ui-sans-serif), system-ui, sans-serif;
   --font-outlier: ui-monospace, SFMono-Regular, "Roboto Mono", Menlo, monospace;
   --radius-card: 4px; --rule-hair: 1px; --rule-bar: 2px;
   --tracking-display: -0.015em; --display-weight: 800; --body-weight: 400;

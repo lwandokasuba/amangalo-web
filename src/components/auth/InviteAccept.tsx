@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Notice } from '@/components/ui/notice';
 import { api, ApiError } from '@/lib/client/api';
+import { refreshSpaces } from '@/lib/client/spaces';
 
 export function InviteAccept({ token }: { token: string }) {
   const router = useRouter();
@@ -15,6 +16,7 @@ export function InviteAccept({ token }: { token: string }) {
     setError(null);
     try {
       const res = await api<{ slug: string }>('/api/admin-invite/accept', { anonymous: true, body: { token } });
+      refreshSpaces();
       router.push(`/competitions/${res.slug}/manage`);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not accept the invite.');

@@ -7,11 +7,12 @@ import { MapPin } from 'lucide-react';
 import { Button, ButtonLink } from '@/components/ui/button';
 import { Field, Input, Select } from '@/components/ui/field';
 import { EmptyState, Notice } from '@/components/ui/notice';
+import { can, type Role } from '@/lib/access';
 import { api, ApiError, track } from '@/lib/client/api';
 import { cn } from '@/lib/cn';
 import { fmtDate, fmtRange, WEEKDAYS } from '@/lib/venues/time';
 
-interface MyVenue { id: string; slug: string; name: string; role: 'owner' | 'manager' | 'staff'; courts: { id: string; name: string; active: boolean }[] }
+interface MyVenue { id: string; slug: string; name: string; role: Role; courts: { id: string; name: string; active: boolean }[] }
 interface Plan { planHash: string; placed: { matchId: string; label: string; courtId: string; date: string; startMin: number; endMin: number; host: string | null; slots: number }[]; unplaced: string[]; total: number; teamSlots: number }
 
 const toMin = (s: string) => { const [h, m] = s.split(':').map(Number); return h * 60 + (m || 0); };
@@ -35,7 +36,7 @@ export function VenueScheduler({ competitionId, venueId, venueName, started }: {
 
   useEffect(() => {
     api<{ venues: MyVenue[] }>('/api/me/bookings').then((r) => {
-      const usable = r.venues.filter((v) => v.role !== 'staff');
+      const usable = r.venues.filter((v) => can(v.role, 'settings'));
       setVenues(usable);
       const first = usable.find((v) => v.id === venueId) ?? usable[0];
       if (first) { setVid(first.id); setCourts(first.courts.filter((c) => c.active).map((c) => c.id)); }

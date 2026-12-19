@@ -1,42 +1,27 @@
 import Link from 'next/link';
-import { Plus } from 'lucide-react';
-import { ButtonLink } from '@/components/ui/button';
 import { Wordmark } from '@/components/brand/Wordmark';
-import { FollowingNav, PrimaryNav, TabBar } from './Nav';
-import { AccountLink } from './AccountLink';
+import { PhoneHeader, Sidebar, SidebarFooter, TabBar } from './Nav';
 
+/**
+ * The signed-in app frame. Server-rendered; the menus inside are small client
+ * islands that only show the spaces (Playing, Organising, Venue) a person has.
+ */
 export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <>
       <div data-shell className="lg:flex">
         <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-border bg-surface lg:flex">
-          <div className="flex h-11 items-center px-4">
-            <Link href="/" className="rounded">
+          <div className="flex h-12 items-center px-4">
+            <Link href="/" className="rounded" aria-label="Amangalo home">
               <Wordmark />
             </Link>
           </div>
-          <div className="px-3 pb-2">
-            <ButtonLink href="/competitions/new" size="sm" className="w-full justify-start" data-shortcut="c">
-              <Plus size={16} strokeWidth={1.5} aria-hidden /> Create
-              <kbd className="ml-auto font-sans text-2xs opacity-70">C</kbd>
-            </ButtonLink>
-          </div>
-          <PrimaryNav />
-          <FollowingNav />
-          <div className="mt-auto border-t border-border p-2">
-            <AccountLink />
-          </div>
+          <Sidebar />
+          <SidebarFooter />
         </aside>
 
         <div className="min-w-0 flex-1">
-          <header className="sticky top-0 z-30 flex h-12 items-center justify-between gap-2 border-b border-border bg-bg px-4 lg:hidden">
-            <Link href="/">
-              <Wordmark />
-            </Link>
-            <ButtonLink href="/competitions/new" size="sm" aria-label="Create a competition">
-              <Plus size={16} strokeWidth={1.5} aria-hidden /> Create
-            </ButtonLink>
-          </header>
+          <PhoneHeader />
           <main id="main" className="mx-auto w-full max-w-[960px] px-4 pb-28 pt-4 lg:px-8 lg:pb-16 lg:pt-6">
             {children}
           </main>

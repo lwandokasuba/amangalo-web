@@ -25,6 +25,7 @@ const config: Config = {
       borderRadius: { sm: '4px', DEFAULT: '6px', md: '8px', lg: '12px' },
       fontFamily: {
         sans: ['var(--font-sans)'],
+        display: ['var(--font-heading)'],
         mono: ['ui-monospace', 'SFMono-Regular', '"Roboto Mono"', 'Menlo', 'monospace'],
       },
       fontSize: {
@@ -37,7 +38,7 @@ const config: Config = {
         xl: ['24px', { lineHeight: '32px', letterSpacing: '-0.02em' }],
         '2xl': ['32px', { lineHeight: '38px', letterSpacing: '-0.025em' }],
       },
-      fontWeight: { normal: '400', medium: '500', semibold: '600' },
+      fontWeight: { normal: '400', medium: '500', semibold: '600', bold: '700' },
       transitionDuration: { fast: '100ms', DEFAULT: '150ms', sheet: '220ms' },
       transitionTimingFunction: {
         DEFAULT: 'cubic-bezier(0.25,0.46,0.45,0.94)',
