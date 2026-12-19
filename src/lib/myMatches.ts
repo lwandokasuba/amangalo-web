@@ -18,6 +18,12 @@ export interface MyMatch {
   venue: string | null;
   /** The caller should confirm a result someone else reported. */
   needsMe: boolean;
+  /** Players report their own results in this competition, and this match is open for one. */
+  canReport: boolean;
+  /** The caller sent the result now waiting on the other side. */
+  reportedByMe: boolean;
+  /** Knockouts can't end level: a tie needs a winner picked on the match page. */
+  knockout: boolean;
 }
 
 const OPEN: MatchStatus[] = ['pending', 'scheduled', 'live', 'reported', 'disputed'];
@@ -39,3 +45,19 @@ export function outcome(m: MyMatch): 'won' | 'lost' | 'drew' | null {
   const theirs = m.side === 'home' ? m.awayScore : m.homeScore;
   return mine > theirs ? 'won' : mine < theirs ? 'lost' : 'drew';
 }
+
+/**
+ * The match a captain should act on first: a result to confirm, else one that has
+ * started (or has no time set) and still needs a score.
+ */
+export function captainAction(items: MyMatch[], now: number): { kind: 'confirm' | 'report'; match: MyMatch } | null {
+  const confirm = items.find((m) => m.needsMe);
+  if (confirm) return { kind: 'confirm', match: confirm };
+  const report = items
+    .filter((m) => m.canReport && (m.scheduledAt == null || m.scheduledAt <= now))
+    .sort((a, b) => (a.scheduledAt ?? 0) - (b.scheduledAt ?? 0))[0];
+  return report ? { kind: 'report', match: report } : null;
+}
+
+/** A level score in a knockout needs the match page, where the winner is picked. */
+export const needsWinnerPick = (m: Pick<MyMatch, 'knockout'>, home: number, away: number) => m.knockout && home === away;

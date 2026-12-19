@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { type SpacesInfo, addableSpaces, currentSpace, isActive, navFor, PLAYING_NAV, spaceHome, spaceOfPath, spacesFor, venueNav, venueSlugOf, type SpaceVenue } from '@/lib/spaces';
-import { outcome, splitMatches, type MyMatch } from '@/lib/myMatches';
+import { captainAction, needsWinnerPick, outcome, splitMatches, type MyMatch } from '@/lib/myMatches';
 import { afterPoll, PIN_WINDOW_MS, resumable, secondsLeft } from '@/lib/momo';
 
 const venue = (role: SpaceVenue['role'], slug = 'arena-x1'): SpaceVenue => ({ id: slug, slug, name: slug, role });
@@ -92,7 +92,8 @@ describe('spaceHome and adding spaces', () => {
 
 const match = (over: Partial<MyMatch>): MyMatch => ({
   competitionId: 'c', competitionName: 'Cup', slug: 'cup', matchId: 'm', label: 'R1', side: 'home', homeName: 'A', awayName: 'B',
-  homeScore: null, awayScore: null, status: 'scheduled', scheduledAt: null, venue: null, needsMe: false, ...over,
+  homeScore: null, awayScore: null, status: 'scheduled', scheduledAt: null, venue: null, needsMe: false,
+  canReport: false, reportedByMe: false, knockout: false, ...over,
 });
 
 describe('my matches', () => {
@@ -135,5 +136,23 @@ describe('MoMo states', () => {
     expect(secondsLeft(waiting, 60_000)).toBe(60);
     expect(resumable({ paymentId: 'p', startedAt: 0, amount: 1, what: 'x', href: '/' }, 60_000)).toBe(true);
     expect(resumable({ paymentId: 'p', startedAt: 0, amount: 1, what: 'x', href: '/' }, 16 * 60_000)).toBe(false);
+  });
+});
+
+describe('captain action', () => {
+  it('confirming comes before reporting', () => {
+    const items = [match({ matchId: 'r', canReport: true, scheduledAt: 0 }), match({ matchId: 'c', needsMe: true })];
+    expect(captainAction(items, 10)).toEqual({ kind: 'confirm', match: items[1] });
+  });
+  it('only asks for a score once the match has started (or has no time)', () => {
+    expect(captainAction([match({ canReport: true, scheduledAt: 100 })], 50)).toBeNull();
+    expect(captainAction([match({ canReport: true, scheduledAt: 100 })], 150)?.kind).toBe('report');
+    expect(captainAction([match({ canReport: true })], 0)?.kind).toBe('report');
+    expect(captainAction([match({})], 0)).toBeNull();
+  });
+  it('a level knockout score goes to the match page', () => {
+    expect(needsWinnerPick({ knockout: true }, 1, 1)).toBe(true);
+    expect(needsWinnerPick({ knockout: false }, 1, 1)).toBe(false);
+    expect(needsWinnerPick({ knockout: true }, 2, 1)).toBe(false);
   });
 });

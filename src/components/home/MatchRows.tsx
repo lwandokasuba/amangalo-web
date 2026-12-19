@@ -10,7 +10,8 @@ const when = (at: number | null) => (at ? new Date(at).toLocaleString([], { week
 function Status({ m }: { m: MyMatch }) {
   if (m.needsMe) return <Pill tone="accent" dot>Confirm score</Pill>;
   if (m.status === 'live') return <Pill tone="live" dot>Live</Pill>;
-  if (m.status === 'reported') return <Pill tone="warning">Waiting on them</Pill>;
+  if (m.status === 'reported') return <Pill tone="warning">{m.reportedByMe ? 'Waiting on them' : 'Reported'}</Pill>;
+  if (m.canReport && m.scheduledAt != null && m.scheduledAt <= Date.now()) return <Pill tone="accent">Add score</Pill>;
   if (m.status === 'disputed') return <Pill tone="warning">Disputed</Pill>;
   const o = outcome(m);
   if (m.status === 'confirmed' && o) return <Pill tone={o === 'won' ? 'success' : 'neutral'}>{o === 'won' ? 'Won' : o === 'lost' ? 'Lost' : 'Drew'}</Pill>;

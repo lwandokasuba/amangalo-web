@@ -6,8 +6,9 @@ import { PendingPayments } from '@/components/momo/PendingPayments';
 import { EmptyState, Notice, SectionTitle, Skeleton } from '@/components/ui/notice';
 import { BookingRows, splitBookings, type MyBooking } from '@/components/venues/MyBookings';
 import { useApi } from '@/lib/client/useApi';
-import { splitMatches, type MyMatch } from '@/lib/myMatches';
+import { captainAction, splitMatches, type MyMatch } from '@/lib/myMatches';
 import type { DashboardItem } from '@/server/service';
+import { CaptainCard } from './CaptainCard';
 import { CompetitionList } from './CompetitionList';
 import { FollowingList } from './FollowingList';
 import { MatchRows } from './MatchRows';
@@ -26,12 +27,12 @@ export function PlayingHome() {
   }
   const error = matches.error ?? bookings.error ?? dash.error;
   const { upcoming } = splitMatches(matches.data?.items ?? []);
-  const needs = upcoming.filter((m) => m.needsMe);
-  const next = upcoming.filter((m) => !m.needsMe).slice(0, 3);
+  const action = captainAction(upcoming, Date.now());
+  const next = upcoming.filter((m) => m !== action?.match).slice(0, 3);
   const soon = splitBookings(bookings.data?.bookings ?? []).upcoming.slice(0, 2);
   const playing = (dash.data?.items ?? []).filter((c) => c.role === 'player' && c.status !== 'completed');
   const anonymous = matches.user?.isAnonymous;
-  const nothing = !needs.length && !next.length && !soon.length && !playing.length;
+  const nothing = !action && !next.length && !soon.length && !playing.length;
 
   return (
     <div className="space-y-8">
@@ -43,7 +44,7 @@ export function PlayingHome() {
           Add Google or an email to keep your matches if you change phones.
         </Notice>
       ) : null}
-      {needs.length ? <section><SectionTitle>Needs you</SectionTitle><MatchRows items={needs} /></section> : null}
+      {action ? <CaptainCard key={action.match.matchId} kind={action.kind} match={action.match} onDone={() => void matches.reload()} /> : null}
       {next.length ? <section><SectionTitle action={more('/matches', 'All matches')}>Next up</SectionTitle><MatchRows items={next} /></section> : null}
       {soon.length ? <section><SectionTitle action={more('/bookings', 'All bookings')}>Your bookings</SectionTitle><BookingRows items={soon} /></section> : null}
       <CompetitionList title="You play in" items={playing} />

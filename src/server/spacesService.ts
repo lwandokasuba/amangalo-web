@@ -70,6 +70,9 @@ export async function getMyMatches(caller: Caller): Promise<MyMatch[]> {
       scheduledAt: m.scheduledAt,
       venue: m.venue,
       needsMe: (m.pendingFor ?? []).includes(caller.uid),
+      canReport: c.settings.reporting === 'players' && (m.status === 'scheduled' || m.status === 'live') && !!m.homeId && !!m.awayId,
+      reportedByMe: m.status === 'reported' && m.reportedBy === caller.uid,
+      knockout: c.format === 'single_elim' || c.format === 'double_elim',
     }));
   });
 }
