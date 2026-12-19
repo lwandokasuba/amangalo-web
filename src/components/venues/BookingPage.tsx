@@ -13,10 +13,11 @@ import { cn } from '@/lib/cn';
 import { guessNetwork, requestText, teamShareText, waLink } from '@/lib/venues/messages';
 import { formatKwacha } from '@/lib/venues/pricing';
 import { addDays, fmtDate, fmtRange, todayIn } from '@/lib/venues/time';
-import type { Booking, BookingStatus } from '@/lib/venues/types';
+import type { Booking } from '@/lib/venues/types';
 import { rememberBooking } from './RequestSheet';
 import { SlotChooser, type ChosenSlot } from './SlotChooser';
 import { useVenueLive } from './useVenueLive';
+import { STATUS_TEXT } from './statusText';
 
 interface SwapSlot { offerId: string; id: string; name: string; date: string; startMin: number; endMin: number; price: number; court: string }
 interface Data {
@@ -27,17 +28,6 @@ interface Data {
   swaps: { incoming: SwapSlot[]; outgoing: SwapSlot[] };
   venueSlot: { slotMinutes: number; advanceDays: number };
 }
-
-export const STATUS_TEXT: Record<BookingStatus, { label: string; tone: 'neutral' | 'accent' | 'success' | 'warning' | 'live' }> = {
-  pending: { label: 'Waiting for the venue', tone: 'accent' },
-  awaiting_payment: { label: 'Pay deposit to confirm', tone: 'warning' },
-  confirmed: { label: 'Confirmed', tone: 'success' },
-  completed: { label: 'Played', tone: 'neutral' },
-  cancelled: { label: 'Cancelled', tone: 'live' },
-  no_show: { label: 'No-show', tone: 'live' },
-  expired: { label: 'Expired', tone: 'neutral' },
-  declined: { label: 'Declined', tone: 'live' },
-};
 
 export function BookingPage({ token }: { token: string }) {
   const [data, setData] = useState<Data | null>(null);
@@ -97,7 +87,7 @@ function BookingView({ data, token, origin, reload }: { data: Data; token: strin
     <div className="mx-auto max-w-md space-y-5">
       <div>
         <Pill tone={s.tone} dot>{s.label}</Pill>
-        <h1 className="mt-2 text-xl font-semibold">{court} at {venue.name}</h1>
+        <h1 className="mt-2 font-display text-xl font-bold tracking-tight">{court} at {venue.name}</h1>
         <p className="mt-1 text-md text-fg-2">{fmtDate(b.date, { weekday: 'long', day: 'numeric', month: 'long' })} · <span className="tnum">{fmtRange(b.startMin, b.endMin)}</span></p>
         <p className="text-sm text-fg-3">{[venue.address, venue.area].filter(Boolean).join(', ')} · Ref <span className="font-mono text-fg-2">{b.code}</span></p>
       </div>

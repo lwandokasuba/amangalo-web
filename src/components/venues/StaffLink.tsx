@@ -2,14 +2,14 @@
 
 import { CalendarDays } from 'lucide-react';
 import { ButtonLink } from '@/components/ui/button';
-import { useSession } from '@/lib/client/hooks';
+import { useVenueRole } from '@/lib/client/spaces';
 
-export function StaffLink({ slug, ids }: { slug: string; ids: string[] }) {
-  const { user } = useSession();
-  if (!user || !ids.includes(user.uid)) return null;
+/** "Open Today" on a venue's public page, for anyone on its team. */
+export function StaffLink({ venueId, slug }: { venueId: string; slug: string }) {
+  if (!useVenueRole(venueId)) return null;
   return (
     <ButtonLink href={`/venues/${slug}/desk`} size="sm" variant="secondary">
-      <CalendarDays size={16} strokeWidth={1.5} aria-hidden /> Open desk
+      <CalendarDays size={16} strokeWidth={1.5} aria-hidden /> Open Today
     </ButtonLink>
   );
 }

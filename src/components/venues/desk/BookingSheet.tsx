@@ -14,7 +14,7 @@ import { formatKwacha } from '@/lib/venues/pricing';
 import { addDays, fmtDate, fmtRange, todayIn } from '@/lib/venues/time';
 import { VENUE_LIMITS } from '@/lib/venues/types';
 import type { Venue } from '@/lib/venues/types';
-import { STATUS_TEXT } from '../BookingPage';
+import { STATUS_TEXT } from '../statusText';
 import { SlotChooser, type ChosenSlot } from '../SlotChooser';
 import type { DeskBooking } from './types';
 import { METHOD_LABEL } from './shared';

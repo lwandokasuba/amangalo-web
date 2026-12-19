@@ -23,7 +23,7 @@ import { joinCode, randomSuffix, searchKeywords, secretToken, sha256, slugify } 
 import { PaymentError, providerFor, type Network } from './payments';
 import { decryptCreds, encryptCreds } from './payments/secrets';
 import { compRef, matchesRef, participantsRef } from './repo';
-import { createOrg, forgetVenue, migrateVenuesToOrgs, myGrants, ownedOrgId, prepareGrant, prepareRevoke, venueRole } from './orgService';
+import { createOrg, forgetVenue, migrateVenuesToOrgs, myGrants, ownedOrgId, prepareGrant, prepareRevoke, venueRole, venueTeam } from './orgService';
 import { rateLimit, touchCompetition } from './shared';
 import {
   bookingsRef, dayRef, paymentsRef, seriesRef, touchVenue, VENUE_COLLECTIONS, venueRef,
@@ -985,6 +985,13 @@ async function teamSlotsFor(venue: Venue, competitionId: string, from: string, t
 /* ------------------------------------------------------------------ */
 /* Team                                                                */
 /* ------------------------------------------------------------------ */
+
+/** The venue's team for the People tab. Anyone on the team can see it; only managers and owners change it. */
+export async function getVenueTeam(caller: Caller, venueId: string) {
+  const v = await loadVenue(venueId);
+  const role = await requireCap(v, caller, 'desk');
+  return { role, members: await venueTeam(v) };
+}
 
 export async function createVenueInvite(caller: Caller, venueId: string, role: TeamRole) {
   const v = await loadVenue(venueId);

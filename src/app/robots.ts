@@ -13,7 +13,7 @@ export default function robots(): MetadataRoute.Robots {
       allow: '/',
       disallow: [
         '/dashboard', '/profile', '/b/', '/invite/', '/venues/invite/', '/c/*/claim/',
-        '/competitions/*/manage', '/venues/*/manage', '/venues/*/desk',
+        '/competitions/*/manage', '/venues/*/manage', '/venues/*/desk', '/venues/*/calendar', '/venues/*/people', '/venues/*/money', '/venues/all', '/organise', '/matches', '/bookings', '/following',
       ],
     },
     sitemap: absoluteUrl('/sitemap.xml'),

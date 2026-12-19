@@ -26,7 +26,7 @@ export default async function VenuesPage({ searchParams }: { searchParams: { q?:
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-2">
-        <h1 className="text-xl font-semibold">Courts and venues</h1>
+        <h1 className="font-display text-xl font-bold tracking-tight">Courts and venues</h1>
         <ButtonLink href="/venues/new" size="sm" variant="secondary">List your venue</ButtonLink>
       </div>
       <form action="/venues" className="relative">

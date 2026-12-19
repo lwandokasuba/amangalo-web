@@ -11,6 +11,7 @@ import { SHEET_STICKY_FOOTER } from '@/components/ui/sheet';
 import { api, ApiError, track } from '@/lib/client/api';
 import { cn } from '@/lib/cn';
 import { SPORT_LABEL, type Sport } from '@/lib/venues/types';
+import { refreshSpaces } from '@/lib/client/spaces';
 
 const PRESETS = {
   day: { label: '06:00–22:00 every day', hours: () => Array.from({ length: 7 }, () => ({ open: 360, close: 1320 })) },
@@ -61,6 +62,7 @@ export function NewVenueForm({ inSheet = false }: { inSheet?: boolean }) {
         },
       });
       track('venue_created', { courts, sport: sports[0] });
+      refreshSpaces();
       router.push(`/venues/${res.slug}/desk?welcome=1`);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not create the venue. Try again.');
@@ -72,7 +74,7 @@ export function NewVenueForm({ inSheet = false }: { inSheet?: boolean }) {
     <form onSubmit={submit} className={cn('space-y-5', !inSheet && 'mx-auto max-w-[560px]')}>
       {inSheet ? null : (
         <div>
-          <h1 className="text-xl font-semibold">{TITLE}</h1>
+          <h1 className="font-display text-xl font-bold tracking-tight">{TITLE}</h1>
           <p className="mt-1 text-sm text-fg-2">{LEDE}</p>
         </div>
       )}

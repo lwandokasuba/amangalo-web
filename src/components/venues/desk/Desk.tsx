@@ -3,10 +3,9 @@
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Ban, Check, ExternalLink, Repeat, Settings2, Trophy, X } from 'lucide-react';
+import { Ban, Check, ExternalLink, Repeat, Trophy, X } from 'lucide-react';
 import { Button, ButtonLink } from '@/components/ui/button';
 import { EmptyState, Notice, Skeleton } from '@/components/ui/notice';
-import { can } from '@/lib/access';
 import { api, ApiError } from '@/lib/client/api';
 import { useRequiredSession } from '@/lib/client/hooks';
 import { cn } from '@/lib/cn';
@@ -34,11 +33,13 @@ type Open =
   | { kind: 'regulars'; seriesId: string | null }
   | null;
 
-export function Desk({ venue, today, dates, welcome }: { venue: DeskVenue; today: string; dates: string[]; welcome: boolean }) {
+/** The staff view of a venue. `today` mode is the Today tab (requests and takings); `calendar` mode pages through days. */
+export function Desk({ venue, today, dates, welcome = false, mode }: { venue: DeskVenue; today: string; dates: string[]; welcome?: boolean; mode: 'today' | 'calendar' }) {
   const { status, user } = useRequiredSession();
   const [date, setDate] = useState(today);
   const [data, setData] = useState<DeskData | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [denied, setDenied] = useState(false);
   const [court, setCourt] = useState(venue.courts.find((c) => c.active)?.id ?? '');
   const [open, setOpen] = useState<Open>(null);
   const [now, setNow] = useState(Date.now());
@@ -48,7 +49,9 @@ export function Desk({ venue, today, dates, welcome }: { venue: DeskVenue; today
       setData(await api<DeskData>(`/api/venues/${venue.id}/desk?date=${date}`));
       setError(null);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Couldn’t load the calendar. Check your connection.');
+      // The server decides who is staff (owner, organisation member or an old staff list).
+      if (err instanceof ApiError && (err.status === 403 || err.status === 401)) setDenied(true);
+      else setError(err instanceof ApiError ? err.message : 'Couldn’t load the calendar. Check your connection.');
     }
   }, [venue.id, date]);
 
@@ -65,10 +68,9 @@ export function Desk({ venue, today, dates, welcome }: { venue: DeskVenue; today
 
   const courts = venue.courts.filter((c) => c.active).sort((a, b) => a.order - b.order);
   const byId = useMemo(() => new Map((data?.bookings ?? []).map((b) => [b.id, b])), [data]);
-  const allIds = [venue.ownerId, ...(venue.managerIds ?? []), ...(venue.staffIds ?? [])];
 
   if (status === 'unknown') return <Skeleton className="h-40" />;
-  if (!user || !allIds.includes(user.uid)) {
+  if (!user || denied) {
     return (
       <EmptyState title="Only venue staff can open the desk." action={<Link href={`/login?next=/venues/${venue.slug}/desk`} className="text-sm underline underline-offset-4">Sign in as staff</Link>}>
         Ask the owner for a staff invite link.
@@ -89,14 +91,13 @@ export function Desk({ venue, today, dates, welcome }: { venue: DeskVenue; today
         <div className="flex min-w-0 items-center gap-3">
           {venue.photos?.[0] ? <VenueThumb venueId={venue.id} photo={venue.photos[0]} fallback={null} size={40} /> : null}
           <div className="min-w-0">
-            <p className="text-xs font-medium text-fg-3">Desk</p>
-            <h1 className="truncate text-xl font-semibold">{venue.name}</h1>
+            <p className="text-xs font-medium text-fg-3">{venue.name}</p>
+            <h1 className="page-title">{mode === 'today' ? 'Today' : 'Calendar'}</h1>
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button size="sm" variant="secondary" onClick={() => setOpen({ kind: 'block' })}><Ban size={16} strokeWidth={1.5} aria-hidden /> Block time</Button>
           <Button size="sm" variant="secondary" onClick={() => setOpen({ kind: 'regulars', seriesId: null })}><Repeat size={16} strokeWidth={1.5} aria-hidden /> Regulars</Button>
-          {data && can(data.role, 'settings') ? <ButtonLink href={`/venues/${venue.slug}/manage`} size="sm" variant="secondary"><Settings2 size={16} strokeWidth={1.5} aria-hidden /> Manage</ButtonLink> : null}
           <ButtonLink href={`/venues/${venue.slug}`} size="sm" variant="ghost"><ExternalLink size={16} strokeWidth={1.5} aria-hidden /> Public page</ButtonLink>
         </div>
       </header>
@@ -108,7 +109,7 @@ export function Desk({ venue, today, dates, welcome }: { venue: DeskVenue; today
         </Notice>
       ) : null}
 
-      {data?.requests.length ? (
+      {mode === 'today' && data?.requests.length ? (
         <section aria-label="Requests" className="rounded-md border border-accent/50">
           <h2 className="flex h-9 items-center justify-between border-b border-border bg-accent-soft px-3 text-sm">
             <span className="font-semibold">Requests ({data.requests.length})</span><span className="text-xs text-fg-2">Accept before the hold runs out</span>
@@ -119,9 +120,9 @@ export function Desk({ venue, today, dates, welcome }: { venue: DeskVenue; today
         </section>
       ) : null}
 
-      <DateStrip dates={dates.includes(date) ? dates : [...dates, date].sort()} value={date} onChange={setDate} today={today} />
+      {mode === 'calendar' ? <DateStrip dates={dates.includes(date) ? dates : [...dates, date].sort()} value={date} onChange={setDate} today={today} /> : null}
 
-      <div className="grid grid-cols-3 divide-x divide-border rounded-md border border-border text-center">
+      {mode === 'today' ? <div className="grid grid-cols-3 divide-x divide-border rounded-md border border-border text-center">
         <Stat label="Booked" value={`${bookedSlots}/${totalSlots}`} />
         {!data ? (
           <div className="col-span-2" aria-hidden />
@@ -133,7 +134,7 @@ export function Desk({ venue, today, dates, welcome }: { venue: DeskVenue; today
             <Stat label="Paid so far" value={formatKwacha(data.summary.collected)} />
           </>
         )}
-      </div>
+      </div> : null}
 
       {error ? <Notice tone="error" action={<Button size="sm" variant="secondary" onClick={() => void load()}>Try again</Button>}>{error}</Notice> : null}
 

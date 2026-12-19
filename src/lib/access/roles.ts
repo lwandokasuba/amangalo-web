@@ -10,6 +10,9 @@ const RANK: Record<Role, number> = { staff: 1, manager: 2, owner: 3 };
 
 export const atLeast = (role: Role | null | undefined, min: Role): boolean => role != null && RANK[role] >= RANK[min];
 
+/** Sort comparator: owners first, then managers, then front desk. */
+export const byRank = (a: Role, b: Role): number => RANK[b] - RANK[a];
+
 /** The higher of two roles; null counts as no role. */
 export const higher = (a: Role | null, b: Role | null): Role | null => (!a ? b : !b ? a : RANK[a] >= RANK[b] ? a : b);
 

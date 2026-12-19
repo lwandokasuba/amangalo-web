@@ -4,13 +4,15 @@ import * as Tabs from '@radix-ui/react-tabs';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { ChevronLeft, Copy, Plus, Printer, Trash2 } from 'lucide-react';
+import { Copy, Plus, Printer, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Field, Input, Select, Textarea } from '@/components/ui/field';
 import { EmptyState, Notice } from '@/components/ui/notice';
 import { Switch } from '@/components/ui/switch';
 import { api, ApiError } from '@/lib/client/api';
 import { useRequiredSession } from '@/lib/client/hooks';
+import { useVenueRole } from '@/lib/client/spaces';
+import { can } from '@/lib/access';
 import { cn } from '@/lib/cn';
 import { formatKwacha } from '@/lib/venues/pricing';
 import { fmtMinutes, WEEKDAYS } from '@/lib/venues/time';
@@ -42,20 +44,19 @@ function useSave(venueId: string) {
 }
 
 export function ManageVenue({ venue }: { venue: Venue }) {
-  const { status, user } = useRequiredSession();
-  const role = !user ? null : user.uid === venue.ownerId ? 'owner' : venue.managerIds.includes(user.uid) ? 'manager' : null;
-  if (status === 'unknown') return <p className="py-8 text-sm text-fg-3">Checking your access…</p>;
-  if (!role) return <EmptyState title="Only the owner or a manager can change venue settings." action={<Link href={`/venues/${venue.slug}/desk`} className="text-sm underline underline-offset-4">Go to the desk</Link>} />;
+  const { user } = useRequiredSession();
+  const role = useVenueRole(venue.id);
+  if (role === undefined) return <p className="py-8 text-sm text-fg-3">Checking your access…</p>;
+  if (!can(role, 'settings')) return <EmptyState title="Only the owner or a manager can change venue settings." action={<Link href={`/venues/${venue.slug}/desk`} className="text-sm underline underline-offset-4">Go to Today</Link>} />;
+  const owner = role === 'owner';
 
   return (
     <div>
-      <Link href={`/venues/${venue.slug}/desk`} className="mb-2 inline-flex h-10 items-center gap-1 text-sm text-fg-2 hover:text-fg"><ChevronLeft size={16} strokeWidth={1.5} aria-hidden /> Desk</Link>
-      <h1 className="mb-4 text-xl font-semibold">{venue.name}</h1>
+      <p className="text-xs font-medium text-fg-3">{venue.name}</p>
+      <h1 className="page-title mb-4">Settings</h1>
       <Tabs.Root defaultValue={(venue.photos ?? []).length ? 'courts' : 'photos'}>
         <Tabs.List aria-label="Venue settings" className="scrollbar-none -mx-4 flex overflow-x-auto border-b border-border px-4 lg:mx-0 lg:px-0">
-          {['photos', 'courts', 'hours', 'prices', 'rules', 'payments', 'team', 'share', 'details'].map((t) => (
-            <Tabs.Trigger key={t} value={t} className={tab}>{{ photos: 'Photos', courts: 'Courts', hours: 'Hours', prices: 'Prices', rules: 'Booking rules', payments: 'Payments', team: 'Team', share: 'Share', details: 'Details' }[t]}</Tabs.Trigger>
-          ))}
+          {(Object.keys(TABS) as (keyof typeof TABS)[]).map((t) => <Tabs.Trigger key={t} value={t} className={tab}>{TABS[t]}</Tabs.Trigger>)}
         </Tabs.List>
         <div className="pt-4">
           <Tabs.Content value="photos"><PhotosTab venue={venue} /></Tabs.Content>
@@ -63,15 +64,16 @@ export function ManageVenue({ venue }: { venue: Venue }) {
           <Tabs.Content value="hours"><HoursTab venue={venue} /></Tabs.Content>
           <Tabs.Content value="prices"><PricesTab venue={venue} /></Tabs.Content>
           <Tabs.Content value="rules"><RulesTab venue={venue} /></Tabs.Content>
-          <Tabs.Content value="payments"><PaymentsTab venue={venue} owner={role === 'owner'} /></Tabs.Content>
-          <Tabs.Content value="team"><TeamTab venue={venue} owner={role === 'owner'} myUid={user!.uid} /></Tabs.Content>
+          <Tabs.Content value="payments"><PaymentsTab venue={venue} owner={owner} /></Tabs.Content>
           <Tabs.Content value="share"><ShareTab venue={venue} /></Tabs.Content>
-          <Tabs.Content value="details"><DetailsTab venue={venue} owner={role === 'owner'} anonymous={Boolean(user?.isAnonymous)} /></Tabs.Content>
+          <Tabs.Content value="details"><DetailsTab venue={venue} owner={owner} anonymous={Boolean(user?.isAnonymous)} /></Tabs.Content>
         </div>
       </Tabs.Root>
     </div>
   );
 }
+
+const TABS = { photos: 'Photos', courts: 'Courts', hours: 'Hours', prices: 'Prices', rules: 'Booking rules', payments: 'Payments', share: 'Share', details: 'Details' } as const;
 
 function CourtsTab({ venue }: { venue: Venue }) {
   const [courts, setCourts] = useState<Court[]>(venue.courts);
@@ -277,43 +279,6 @@ function PaymentsTab({ venue, owner }: { venue: Venue; owner: boolean }) {
         </form>
       )}
       {venue.paymentsConnected && msg ? <Notice tone={msg.tone}>{msg.text}</Notice> : null}
-    </div>
-  );
-}
-
-function TeamTab({ venue, owner, myUid }: { venue: Venue; owner: boolean; myUid: string }) {
-  const router = useRouter();
-  const [link, setLink] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const invite = async (role: 'manager' | 'staff') => {
-    setError(null);
-    try {
-      const res = await api<{ path: string }>(`/api/venues/${venue.id}/staff`, { body: { role } });
-      const url = `${window.location.origin}${res.path}`;
-      setLink(url);
-      await navigator.clipboard.writeText(url).catch(() => undefined);
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not create an invite.');
-    }
-  };
-  const remove = async (uid: string) => {
-    try { await api(`/api/venues/${venue.id}/staff/${uid}`, { method: 'DELETE' }); router.refresh(); } catch (err) { setError(err instanceof ApiError ? err.message : 'Failed.'); }
-  };
-  const row = 'flex min-h-12 items-center justify-between border-b border-border px-3 last:border-0';
-  return (
-    <div className="space-y-4">
-      <p className="text-sm text-fg-2"><strong>Staff</strong> take bookings and record payments. <strong>Managers</strong> also change prices and hours and can void payments. Everything is logged with who did it.</p>
-      <ul className="rounded-md border border-border">
-        <li className={row}><span>{venue.ownerId === myUid ? 'You' : 'Owner'}</span><span className="text-xs text-fg-3">Owner</span></li>
-        {venue.managerIds.map((id, i) => <li key={id} className={row}><span>{id === myUid ? 'You' : `Manager ${i + 1}`}</span>{owner || id === myUid ? <Button size="sm" variant="ghost" onClick={() => remove(id)}>Remove</Button> : <span className="text-xs text-fg-3">Manager</span>}</li>)}
-        {venue.staffIds.map((id, i) => <li key={id} className={row}><span>{id === myUid ? 'You' : `Staff ${i + 1}`}</span><Button size="sm" variant="ghost" onClick={() => remove(id)}>Remove</Button></li>)}
-      </ul>
-      <div className="flex flex-wrap gap-2">
-        <Button variant="secondary" onClick={() => invite('staff')}><Copy size={16} strokeWidth={1.5} aria-hidden /> Invite staff</Button>
-        {owner ? <Button variant="secondary" onClick={() => invite('manager')}><Copy size={16} strokeWidth={1.5} aria-hidden /> Invite manager</Button> : null}
-      </div>
-      {link ? <Notice tone="success" title="Invite link copied">Send it on WhatsApp. It works once and expires in 7 days.<p className="mt-1 break-all font-mono text-xs">{link}</p></Notice> : null}
-      {error ? <Notice tone="error">{error}</Notice> : null}
     </div>
   );
 }

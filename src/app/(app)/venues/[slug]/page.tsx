@@ -48,7 +48,6 @@ export default async function VenuePage({ params, searchParams }: Props) {
   const today = todayIn(venue.timezone, now);
   const [day, comps] = await Promise.all([getDay(venue.id, today), competitionsAtVenue(venue.id)]);
   const initial = venueSlots(venue, today, day, now);
-  const staffIds = [venue.ownerId, ...(venue.managerIds ?? []), ...(venue.staffIds ?? [])];
   const hoursText = (() => {
     const groups: string[] = [];
     venue.hours.forEach((h, i) => {
@@ -73,7 +72,7 @@ export default async function VenuePage({ params, searchParams }: Props) {
           hours: hoursText,
           badge: venue.status === 'paused' ? <Pill tone="warning" dot>Not taking bookings</Pill> : undefined,
           whatsappHref: venue.whatsapp ? waLink(venue.whatsapp, `Hi ${venue.name}, I found you on Amangalo.`) : null,
-          actions: <StaffLink slug={venue.slug} ids={staffIds} />,
+          actions: <StaffLink venueId={venue.id} slug={venue.slug} />,
         }}
       >
         {venue.description ? <p className="max-w-2xl text-sm text-fg-2">{venue.description}</p> : null}

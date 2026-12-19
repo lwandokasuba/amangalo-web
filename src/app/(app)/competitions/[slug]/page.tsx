@@ -91,7 +91,7 @@ export default async function CompetitionPage({ params, searchParams }: Props) {
         </div>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            <h1 className="text-xl font-semibold lg:text-2xl">{c.name}</h1>
+            <h1 className="font-display text-xl font-bold tracking-tight lg:text-2xl">{c.name}</h1>
             <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-fg-2">
               <CompetitionStatusPill status={c.status} live={c.liveCount} />
               <span>{c.participantCount} {c.participantCount === 1 ? 'player' : 'players'}</span>

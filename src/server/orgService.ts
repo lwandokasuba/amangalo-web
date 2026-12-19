@@ -1,7 +1,7 @@
 import 'server-only';
 import { FieldValue, type Transaction } from 'firebase-admin/firestore';
 import {
-  grantsFromLegacy, grantVenue, legacyRole, revokeVenue, roleAtVenue, type MemberGrant, type Org, type OrgMember, type Role,
+  byRank, grantsFromLegacy, grantVenue, legacyRole, revokeVenue, roleAtVenue, type MemberGrant, type Org, type OrgMember, type Role,
 } from '@/lib/access';
 import type { Venue } from '@/lib/venues';
 import { adminDb } from './firebaseAdmin';
@@ -148,4 +148,28 @@ async function migrateVenue(id: string): Promise<boolean> {
     tx.update(snap.ref, { orgId });
     return true;
   });
+}
+
+export interface TeamMember { uid: string; name: string; role: Role }
+
+/** Everyone with a role at a venue, with names: organisation members first, then anyone only on the old lists. */
+export async function venueTeam(v: VenueAccess): Promise<TeamMember[]> {
+  const out = new Map<string, TeamMember>();
+  if (v.orgId) {
+    const [owners, team] = await Promise.all([
+      membersRef(v.orgId).where('owner', '==', true).get(),
+      membersRef(v.orgId).where(`venueRoles.${v.id}`, 'in', ['manager', 'staff']).get(),
+    ]);
+    for (const d of [...owners.docs, ...team.docs]) {
+      const m = d.data() as OrgMember;
+      const role = roleAtVenue(m, v.id);
+      if (role) out.set(m.uid, { uid: m.uid, name: m.name, role });
+    }
+  }
+  const legacy = grantsFromLegacy(v).filter((g) => !out.has(g.uid));
+  if (legacy.length) {
+    const names = await displayNames(legacy.map((g) => g.uid));
+    legacy.forEach((g) => out.set(g.uid, { uid: g.uid, name: names.get(g.uid) ?? '', role: g.role }));
+  }
+  return [...out.values()].sort((a, b) => byRank(a.role, b.role) || a.name.localeCompare(b.name));
 }

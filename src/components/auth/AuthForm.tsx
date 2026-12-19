@@ -75,7 +75,7 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
   return (
     <div className="mx-auto max-w-sm space-y-5 pt-4">
       <div>
-        <h1 className="text-xl font-semibold">{title}</h1>
+        <h1 className="font-display text-xl font-bold tracking-tight">{title}</h1>
         <p className="mt-1 text-sm text-fg-2">{subtitle}</p>
       </div>
       <Button variant="secondary" size="lg" className="w-full" onClick={google} loading={busy === 'google'}>
