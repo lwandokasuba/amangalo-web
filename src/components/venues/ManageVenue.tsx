@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Field, Input, Select, Textarea } from '@/components/ui/field';
 import { EmptyState, Notice } from '@/components/ui/notice';
 import { Switch } from '@/components/ui/switch';
-import { api, ApiError } from '@/lib/client/api';
+import { api } from '@/lib/client/api';
 import { useRequiredSession } from '@/lib/client/hooks';
 import { useVenueRole } from '@/lib/client/spaces';
 import { can } from '@/lib/access';

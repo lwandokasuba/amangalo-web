@@ -3,6 +3,7 @@ import { SegmentedLinks } from '@/components/ui/segmented';
 import { MomoSetup } from '@/components/venues/money/MomoSetup';
 import { MoneyView } from '@/components/venues/money/MoneyView';
 import { MONEY_TAB_LABEL, MONEY_TABS, type MoneyTab } from '@/components/venues/money/tabs';
+import { availableProviders } from '@/server/payments';
 import { venueForPage } from '@/server/venuePage';
 
 export const metadata: Metadata = { title: 'Money', robots: { index: false } };
@@ -20,7 +21,7 @@ export default async function MoneyPage({ params, searchParams }: { params: { sl
       </header>
       <SegmentedLinks label="Money" items={MONEY_TABS.map((t) => ({ href: `?tab=${t}`, label: MONEY_TAB_LABEL[t], active: t === tab }))} />
       {tab === 'setup' ? (
-        <MomoSetup venue={{ id: venue.id, paymentsConnected: venue.paymentsConnected, paymentProvider: venue.paymentProvider }} />
+        <MomoSetup venue={{ id: venue.id, paymentsConnected: venue.paymentsConnected, paymentProvider: venue.paymentProvider }} providers={availableProviders()} />
       ) : (
         <MoneyView venueId={venue.id} venueName={venue.name} tab={tab} />
       )}

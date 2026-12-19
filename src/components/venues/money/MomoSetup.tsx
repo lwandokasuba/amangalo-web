@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Field, Input, Select } from '@/components/ui/field';
 import { Notice, Skeleton } from '@/components/ui/notice';
@@ -11,24 +11,24 @@ import type { Venue } from '@/lib/venues/types';
 
 interface Accounts { current: string | null; accounts: { id: string; label: string; provider: string; venues: string[] }[] }
 
-const providerName = (p: string | null) => (p === 'fake' ? 'Test payments' : 'pawaPay');
+type Provider = 'pawapay' | 'fake';
+const PROVIDER_LABEL: Record<Provider, string> = { pawapay: 'pawaPay', fake: 'Test payments (no real money)' };
+const providerName = (p: string | null) => PROVIDER_LABEL[p as Provider] ?? 'pawaPay';
 
 /**
  * MoMo setup (owners): connect the organisation's pawaPay account once, then
  * point each venue at it. Money goes straight to the venue; Amangalo holds none.
  */
-export function MomoSetup({ venue }: { venue: Pick<Venue, 'id' | 'paymentsConnected' | 'paymentProvider'> }) {
+export function MomoSetup({ venue, providers }: { venue: Pick<Venue, 'id' | 'paymentsConnected' | 'paymentProvider'>; providers: Provider[] }) {
   const router = useRouter();
   const { data, error, reload } = useApi<Accounts>(`/api/venues/${venue.id}/payments/accounts`);
-  const [providers, setProviders] = useState<string[]>(['pawapay']);
-  const [provider, setProvider] = useState<'pawapay' | 'fake'>('pawapay');
+  const [provider, setProvider] = useState<Provider>('pawapay');
   const [apiKey, setApiKey] = useState('');
   const [secret, setSecret] = useState('');
   const [label, setLabel] = useState('');
   const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ tone: 'error' | 'success'; text: string } | null>(null);
-  useEffect(() => { api<{ providers: string[] }>(`/api/venues/${venue.id}/payments/connect`).then((r) => setProviders(r.providers)).catch(() => undefined); }, [venue.id]);
 
   const run = async (key: string, fn: () => Promise<unknown>, ok: string) => {
     setBusy(key);
@@ -89,7 +89,7 @@ export function MomoSetup({ venue }: { venue: Pick<Venue, 'id' | 'paymentsConnec
         }}>
           <h3 className="section-title">Connect a pawaPay account</h3>
           {providers.length > 1 ? (
-            <Field label="Provider" htmlFor="prov"><Select id="prov" value={provider} onChange={(e) => setProvider(e.target.value as typeof provider)}>{providers.map((p) => <option key={p} value={p}>{p === 'fake' ? 'Test payments (no real money)' : 'pawaPay'}</option>)}</Select></Field>
+            <Field label="Provider" htmlFor="prov"><Select id="prov" value={provider} onChange={(e) => setProvider(e.target.value as Provider)}>{providers.map((p) => <option key={p} value={p}>{PROVIDER_LABEL[p]}</option>)}</Select></Field>
           ) : null}
           <Field label="Name it" htmlFor="acc-label" hint="So you can pick it for your other venues."><Input id="acc-label" value={label} onChange={(e) => setLabel(e.target.value)} maxLength={40} placeholder="e.g. Main MoMo account" /></Field>
           <Field label="API token" htmlFor="key" hint={provider === 'pawapay' ? 'From your pawaPay dashboard. Prefix with “sandbox:” to use the sandbox.' : 'Any value starting with test_'}><Input id="key" value={apiKey} onChange={(e) => setApiKey(e.target.value)} autoComplete="off" /></Field>

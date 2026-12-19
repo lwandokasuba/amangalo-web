@@ -11,7 +11,7 @@ import type {
   moveBookingSchema, recordPaymentSchema, seriesActionSchema, seriesSchema, updateVenueSchema,
 } from '@/lib/schemas';
 import {
-  ACTIVE_STATUSES, addDays, applyMemberPayment, depositFor, memberPrice, expandWeekly, findConflict, localToUtc, normalizePhone, placeFixtures, priceBooking,
+  ACTIVE_STATUSES, addDays, applyMemberPayment, applyPayment, paidOf, withHistory, depositFor, memberPrice, expandWeekly, findConflict, localToUtc, normalizePhone, placeFixtures, priceBooking,
   removeRef, sameWeekOn, scheduleDates, SlotError, todayIn, upsert, validateSlot, VENUE_LIMITS, weekday,
   type Booking, type BookingStatus, type DayDoc, type FixtureInput, type Interval, type PaymentEntry, type Series,
   type Member, type SwapOffer, type TeamSlot, type Venue,
@@ -24,7 +24,7 @@ import { PaymentError, providerFor, type Network } from './payments';
 import { decryptCreds, encryptCreds } from './payments/secrets';
 import { compRef, matchesRef, participantsRef } from './repo';
 import { activePerks, memberByUid, planOf } from './memberRepo';
-import { paymentAccountsRef } from './orgRepo';
+import { paymentAccountDoc, paymentAccountsRef } from './orgRepo';
 import { createOrg, forgetVenue, migrateVenuesToOrgs, myGrants, ownedOrgId, prepareGrant, prepareRevoke, venueRole, venueTeam } from './orgService';
 import { rateLimit, touchCompetition } from './shared';
 import {
@@ -65,10 +65,6 @@ export function actorName(caller: Caller | null, v: Venue) {
 
 export function entry(caller: Caller | null, v: Venue, action: string, note?: string) {
   return { at: Date.now(), by: caller?.uid ?? null, byName: actorName(caller, v), action, ...(note ? { note } : {}) };
-}
-
-function withHistory(b: Booking, e: Booking['history'][number]): Booking['history'] {
-  return [...(b.history ?? []), e].slice(-VENUE_LIMITS.historyMax);
 }
 
 function asSlotError<T>(fn: () => T): T {
@@ -417,22 +413,11 @@ export async function checkIn(caller: Caller, venueId: string, bookingId: string
   });
 }
 
-function applyPayment(b: Booking, venue: Venue, p: PaymentEntry) {
-  b.payments = [...(b.payments ?? []), p];
-  b.paid = b.payments.filter((x) => !x.voided).reduce((a, x) => a + x.amount, 0);
-  if (b.status === 'awaiting_payment' && b.paid >= b.depositDue) {
-    b.status = 'confirmed';
-    b.holdExpiresAt = null;
-  }
-  b.history = withHistory(b, { at: p.at, by: p.by, byName: p.byName, action: p.amount < 0 ? 'refunded' : 'paid', note: `K${p.amount} ${p.method}${p.ref ? ` ${p.ref}` : ''}` });
-  void venue;
-}
-
 export async function recordPayment(caller: Caller, venueId: string, bookingId: string, input: z.output<typeof recordPaymentSchema>) {
   return mutateBooking(venueId, bookingId, async (b, venue, _day, now) => {
     await requireCap(venue, caller, input.amount < 0 ? 'money' : 'desk');
     if (b.kind === 'block') throw badRequest('Blocks have no payments.');
-    applyPayment(b, venue, { id: randomSuffix(8), at: now, by: caller.uid, byName: actorName(caller, venue), amount: input.amount, method: input.method, ref: input.ref });
+    applyPayment(b, { id: randomSuffix(8), at: now, by: caller.uid, byName: actorName(caller, venue), amount: input.amount, method: input.method, ref: input.ref });
   });
 }
 
@@ -443,7 +428,7 @@ export async function voidPayment(caller: Caller, venueId: string, bookingId: st
     if (!p || p.voided) throw notFound('Payment not found.');
     p.voided = true;
     p.voidReason = reason;
-    b.paid = b.payments.filter((x) => !x.voided).reduce((a, x) => a + x.amount, 0);
+    b.paid = paidOf(b.payments);
     b.history = withHistory(b, entry(caller, venue, 'payment_voided', `K${p.amount}: ${reason}`));
   });
 }
@@ -1193,16 +1178,18 @@ export async function connectPayments(caller: Caller, venueId: string, input: z.
   } catch (err) {
     throw badRequest(err instanceof Error ? `Could not connect: ${err.message}` : 'Could not connect.');
   }
-  const secret: SecretDoc & { updatedAt: number } = { provider: input.provider, creds: encryptCreds(creds), updatedAt: Date.now() };
-  if (v.orgId) {
-    const ref = paymentAccountsRef(v.orgId).doc();
-    await ref.set({ ...secret, label: input.label || `${v.name} MoMo`, createdAt: Date.now(), createdBy: caller.uid });
-    await adminDb.collection(VENUE_COLLECTIONS.venueSecrets).doc(venueId).delete();
-    await venueRef(venueId).update({ paymentsConnected: true, paymentProvider: input.provider, paymentAccountId: ref.id, updatedAt: Date.now() });
-  } else {
-    await adminDb.collection(VENUE_COLLECTIONS.venueSecrets).doc(venueId).set(secret);
-    await venueRef(venueId).update({ paymentsConnected: true, paymentProvider: input.provider, updatedAt: Date.now() });
-  }
+  const keys = { provider: input.provider, creds: encryptCreds(creds) };
+  const now = Date.now();
+  const secretRef = adminDb.collection(VENUE_COLLECTIONS.venueSecrets).doc(venueId);
+  const batch = adminDb.batch();
+  // With an organisation the keys become one of its accounts; older venues without one keep their own.
+  const account = v.orgId ? paymentAccountsRef(v.orgId).doc() : null;
+  if (account) {
+    batch.set(account, paymentAccountDoc(keys, input.label || `${v.name} MoMo`, caller.uid, now));
+    batch.delete(secretRef);
+  } else batch.set(secretRef, { ...keys, updatedAt: now });
+  batch.update(venueRef(venueId), { paymentsConnected: true, paymentProvider: input.provider, ...(account ? { paymentAccountId: account.id } : {}), updatedAt: now });
+  await batch.commit();
   await touchVenue(venueId);
 }
 
@@ -1213,12 +1200,16 @@ export async function listPaymentAccounts(caller: Caller, venueId: string) {
   if (!v.orgId) return { current: v.paymentsConnected ? 'own' : null, accounts: [] };
   const [accounts, venues] = await Promise.all([
     paymentAccountsRef(v.orgId).get(),
-    adminDb.collection(VENUE_COLLECTIONS.venues).where('orgId', '==', v.orgId).limit(50).get(),
+    adminDb.collection(VENUE_COLLECTIONS.venues).where('orgId', '==', v.orgId).select('name', 'paymentAccountId').limit(50).get(),
   ]);
-  const using = (id: string) => venues.docs.filter((d) => (d.data() as Venue).paymentAccountId === id).map((d) => (d.data() as Venue).name);
+  const using = new Map<string, string[]>();
+  for (const d of venues.docs) {
+    const id = d.get('paymentAccountId') as string | null | undefined;
+    if (id) using.set(id, [...(using.get(id) ?? []), d.get('name') as string]);
+  }
   return {
     current: v.paymentAccountId ?? (v.paymentsConnected ? 'own' : null),
-    accounts: accounts.docs.map((d) => ({ id: d.id, label: d.data().label as string, provider: d.data().provider as string, venues: using(d.id) })),
+    accounts: accounts.docs.map((d) => ({ id: d.id, label: d.data().label as string, provider: d.data().provider as string, venues: using.get(d.id) ?? [] })),
   };
 }
 
@@ -1228,16 +1219,20 @@ export async function usePaymentAccount(caller: Caller, venueId: string, account
   await requireCap(v, caller, 'ownerOnly');
   const snap = v.orgId ? await paymentAccountsRef(v.orgId).doc(accountId).get() : null;
   if (!snap?.exists) throw notFound('That payment account is not in your organisation.');
-  await venueRef(venueId).update({ paymentsConnected: true, paymentProvider: (snap.data() as SecretDoc).provider, paymentAccountId: accountId, updatedAt: Date.now() });
-  await adminDb.collection(VENUE_COLLECTIONS.venueSecrets).doc(venueId).delete();
+  await adminDb.batch()
+    .update(venueRef(venueId), { paymentsConnected: true, paymentProvider: (snap.data() as SecretDoc).provider, paymentAccountId: accountId, updatedAt: Date.now() })
+    .delete(adminDb.collection(VENUE_COLLECTIONS.venueSecrets).doc(venueId))
+    .commit();
   await touchVenue(venueId);
 }
 
 export async function disconnectPayments(caller: Caller, venueId: string) {
   const v = await loadVenue(venueId);
   await requireCap(v, caller, 'ownerOnly');
-  await adminDb.collection(VENUE_COLLECTIONS.venueSecrets).doc(venueId).delete();
-  await venueRef(venueId).update({ paymentsConnected: false, paymentProvider: null, paymentAccountId: null, updatedAt: Date.now() });
+  await adminDb.batch()
+    .delete(adminDb.collection(VENUE_COLLECTIONS.venueSecrets).doc(venueId))
+    .update(venueRef(venueId), { paymentsConnected: false, paymentProvider: null, paymentAccountId: null, updatedAt: Date.now() })
+    .commit();
   await touchVenue(venueId);
 }
 
@@ -1246,8 +1241,9 @@ export async function disconnectPayments(caller: Caller, venueId: string) {
  * account it was started on, so switching accounts mid-payment still checks it with the right keys:
  * an id is an organisation account, null the venue's own keys, undefined (payments from before) whatever is current.
  */
-export async function venueCreds(venueId: string, account?: string | null) {
-  const v = await loadVenue(venueId);
+export async function venueCreds(venue: string | Venue, account?: string | null) {
+  const v = typeof venue === 'string' ? await loadVenue(venue) : venue;
+  const venueId = v.id;
   const accountId = account === undefined ? (v.orgId ? v.paymentAccountId ?? null : null) : account;
   const snap = v.orgId && accountId
     ? await paymentAccountsRef(v.orgId).doc(accountId).get()
@@ -1301,7 +1297,7 @@ export type PaymentTarget = { bookingId: string } | { memberId: string };
 
 /** Writes the payment record and sends the PIN prompt to the payer's phone. Returns the payment id to poll. */
 export async function startCollection(venue: Venue, req: { target: PaymentTarget; amount: number; phone: string; network: Network; description: string; origin: string; requestedBy: string | null }) {
-  const { provider, creds, accountId } = await venueCreds(venue.id);
+  const { provider, creds, accountId } = await venueCreds(venue);
   const paymentId = randomUUID();
   const now = Date.now();
   await paymentsRef(venue.id).doc(paymentId).set({
@@ -1353,15 +1349,9 @@ export async function settlePayment(venueId: string, paymentId: string, status: 
         console.error('membership payment for a removed member', { venueId, paymentId });
         return;
       }
-      const member = { ...(mSnap.data() as Member), id: mSnap.id };
-      const plan = planOf(venue, member.planId);
-      if (!plan) {
-        // Plan removed meanwhile: record the money (Money tab shows it) without moving their cover.
-        tx.update(mRef, { payments: [...member.payments, momo].slice(-60), updatedAt: Date.now() });
-        tx.update(ref, { needsReview: 'plan removed' });
-        return;
-      }
-      const m = applyMemberPayment(member, plan, todayIn(venue.timezone), momo, Date.now());
+      const plan = planOf(venue, (mSnap.data() as Member).planId);
+      if (!plan) tx.update(ref, { needsReview: 'plan removed' });
+      const m = applyMemberPayment({ ...(mSnap.data() as Member), id: mSnap.id }, plan, todayIn(venue.timezone), momo, Date.now());
       tx.update(mRef, { payments: m.payments, paidUntil: m.paidUntil, updatedAt: m.updatedAt });
       return;
     }
@@ -1371,8 +1361,7 @@ export async function settlePayment(venueId: string, paymentId: string, status: 
     tx.update(ref, { status, settledAt: Date.now() });
     changed = true;
     if (status !== 'successful') return;
-    applyPayment(b, venue, momo);
-    b.updatedAt = momo.at;
+    applyPayment(b, momo);
     if (ACTIVE_STATUSES.includes(b.status)) day.busy[b.courtId] = upsert(day.busy[b.courtId], intervalFor(b));
     writeDay(tx, venueId, day);
     tx.set(bookingsRef(venueId).doc(b.id), bookingDoc(b), { merge: true });
@@ -1400,8 +1389,8 @@ export async function handleWebhook(providerId: string, venueHint: string | null
   const refSnap = await adminDb.collection('paymentRefs').doc(event.reference).get();
   const venueId = (refSnap.data()?.venueId as string | undefined) ?? venueHint;
   if (!venueId) throw notFound('Unknown payment.');
-  const payment = await paymentsRef(venueId).doc(event.reference).get();
-  const { creds } = await venueCreds(venueId, payment.data()?.accountId as string | null | undefined);
+  const [payment, venue] = await Promise.all([paymentsRef(venueId).doc(event.reference).get(), loadVenue(venueId)]);
+  const { creds } = await venueCreds(venue, payment.data()?.accountId as string | null | undefined);
   if (!provider.verifyWebhook(creds, rawBody, headers)) throw forbidden('Bad signature.');
   // The provider's own status API is the source of truth.
   const status = provider.id === 'fake' ? event.status : await provider.checkStatus(creds, event.reference, event.providerRef);

@@ -7,7 +7,7 @@ import { Notice, SectionTitle, Skeleton } from '@/components/ui/notice';
 import { can, ROLE_LABEL, type Role, type TeamRole } from '@/lib/access';
 import { api, errorMessage } from '@/lib/client/api';
 import { useApi } from '@/lib/client/useApi';
-import { LIST } from '@/components/home/CompetitionList';
+import { LIST } from '@/components/ui/list';
 
 interface Member { uid: string; name: string; role: Role }
 

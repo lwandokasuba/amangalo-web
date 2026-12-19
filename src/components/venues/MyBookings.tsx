@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { CalendarDays } from 'lucide-react';
 import { Pill } from '@/components/ui/status';
-import { LIST, ROW } from '@/components/home/CompetitionList';
+import { LIST, ROW } from '@/components/ui/list';
 import { formatKwacha } from '@/lib/venues/pricing';
 import { fmtDate, fmtRange } from '@/lib/venues/time';
 import type { BookingStatus } from '@/lib/venues/types';

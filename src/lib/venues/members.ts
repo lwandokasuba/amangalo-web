@@ -136,12 +136,12 @@ export const spotsLeft = (c: Pick<ClassInfo, 'spots' | 'attendees'>) => Math.max
  * Records a payment on a member and extends their cover by the whole periods it
  * pays for. Returns the updated member; the caller writes it.
  */
-export function applyMemberPayment(m: Member, plan: Pick<Plan, 'price' | 'period'>, today: string, p: PaymentEntry, now: number): Member {
-  const periods = Math.max(1, periodsFor(p.amount, plan));
+export function applyMemberPayment(m: Member, plan: Pick<Plan, 'price' | 'period'> | null, today: string, p: PaymentEntry, now: number): Member {
   return {
     ...m,
     payments: [...m.payments, p].slice(-60),
-    paidUntil: extendCover(m.paidUntil, today, plan.period, periods),
+    // No plan (removed while the payment was pending): the money is recorded, the cover doesn't move.
+    paidUntil: plan ? extendCover(m.paidUntil, today, plan.period, Math.max(1, periodsFor(p.amount, plan))) : m.paidUntil,
     updatedAt: now,
   };
 }

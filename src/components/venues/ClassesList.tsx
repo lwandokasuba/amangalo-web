@@ -3,7 +3,7 @@
 import dynamic from 'next/dynamic';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { LIST, ROW } from '@/components/home/CompetitionList';
+import { LIST, ROW } from '@/components/ui/list';
 import { formatKwacha } from '@/lib/venues/pricing';
 import { fmtDate, fmtRange } from '@/lib/venues/time';
 

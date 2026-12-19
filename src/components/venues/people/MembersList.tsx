@@ -6,7 +6,7 @@ import { ChevronRight, Search, UserPlus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { EmptyState, Notice, SectionTitle, Skeleton } from '@/components/ui/notice';
 import { Pill } from '@/components/ui/status';
-import { LIST, ROW } from '@/components/home/CompetitionList';
+import { LIST, ROW } from '@/components/ui/list';
 import { MEMBER_STATUS_TEXT, searchMembers, type MemberView } from '@/lib/venues';
 import { fmtDate } from '@/lib/venues/time';
 import { useMembers } from './useMembers';

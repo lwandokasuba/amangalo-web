@@ -2,16 +2,14 @@
 
 import Link from 'next/link';
 import { Notice, SectionTitle, Skeleton } from '@/components/ui/notice';
-import { LIST } from '@/components/home/CompetitionList';
+import { LIST } from '@/components/ui/list';
 import { useApi } from '@/lib/client/useApi';
-import type { Owed, Received } from '@/lib/venues/money';
+import type { Money, MoneyRange, Received } from '@/lib/venues/money';
 import { formatKwacha } from '@/lib/venues/pricing';
 import { fmtDate, fmtMinutes } from '@/lib/venues/time';
-import type { PaymentMethod } from '@/lib/venues/types';
 import { waLink } from '@/lib/venues/messages';
 import { METHOD_LABEL } from '../desk/shared';
-
-interface Money { range: string; today: string; from: string; received: Received[]; total: number; byMethod: { method: PaymentMethod; amount: number }[]; owed: Owed[] }
+import type { MoneyTab } from './tabs';
 
 const when = (at: number) => new Date(at).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
@@ -44,8 +42,8 @@ function MethodTotals({ total, byMethod }: Pick<Money, 'total' | 'byMethod'>) {
 }
 
 /** Today (what came in, cash to count), Owed (played but unpaid) and Received (a week or a month). */
-export function MoneyView({ venueId, venueName, tab }: { venueId: string; venueName: string; tab: 'today' | 'owed' | 'received'; }) {
-  const range = tab === 'received' ? 'month' : 'today';
+export function MoneyView({ venueId, venueName, tab }: { venueId: string; venueName: string; tab: Exclude<MoneyTab, 'setup'> }) {
+  const range: MoneyRange = tab === 'received' ? 'month' : 'today';
   const { data, error } = useApi<Money>(`/api/venues/${venueId}/money?range=${range}`);
   if (error) return <Notice tone="error">{error}</Notice>;
   if (!data) return <div className="space-y-2"><Skeleton className="h-20" /><Skeleton className="h-12" /></div>;

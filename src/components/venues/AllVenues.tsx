@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { ChevronRight, MapPin } from 'lucide-react';
 import { ButtonLink } from '@/components/ui/button';
 import { EmptyState, Skeleton } from '@/components/ui/notice';
-import { LIST, ROW } from '@/components/home/CompetitionList';
+import { LIST, ROW } from '@/components/ui/list';
 import { ROLE_LABEL } from '@/lib/access';
 import { useSpaces } from '@/lib/client/spaces';
 

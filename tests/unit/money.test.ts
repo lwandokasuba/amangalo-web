@@ -1,15 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { byMethod, owed, received } from '@/lib/venues/money';
+import { applyPayment, byMethod, owed, paidOf, received } from '@/lib/venues/money';
 import type { Booking, PaymentEntry } from '@/lib/venues/types';
 
 const pay = (over: Partial<PaymentEntry> = {}): PaymentEntry => ({
   id: 'p1', at: 100, by: null, byName: 'Desk', amount: 50, method: 'cash', ref: '', ...over,
 });
 
-const booking = (over: Partial<Booking> = {}): Booking => ({
-  id: 'b1', code: 'AB12', kind: 'booking', status: 'confirmed', date: '2026-12-10', startMin: 600,
-  customerName: 'Mwila', customerPhone: null, courtId: 'c1', price: 200, payments: [], ...over,
-} as Booking);
+const booking = (over: Partial<Booking> = {}): Booking => {
+  const b = {
+    id: 'b1', code: 'AB12', kind: 'booking', status: 'confirmed', date: '2026-12-10', startMin: 600,
+    customerName: 'Mwila', customerPhone: null, courtId: 'c1', price: 200, payments: [], ...over,
+  } as Booking;
+  return { ...b, paid: over.paid ?? paidOf(b.payments) };
+};
 
 const names = { court: () => 'Court 1', plan: () => 'Gold' };
 
@@ -49,5 +52,14 @@ describe('owed', () => {
     ], '2026-12-11');
     expect(list.map((o) => o.bookingId)).toEqual(['early', 'voided', 'late']);
     expect(list[2]).toMatchObject({ paid: 50, due: 150 });
+  });
+});
+
+describe('applyPayment', () => {
+  it('adds to paid, writes history, bumps updatedAt and confirms a held booking once the deposit is in', () => {
+    const b = booking({ status: 'awaiting_payment', depositDue: 100, holdExpiresAt: 5, history: [], updatedAt: 1 });
+    applyPayment(b, pay({ amount: 100, at: 50 }));
+    expect(b).toMatchObject({ paid: 100, status: 'confirmed', holdExpiresAt: null, updatedAt: 50 });
+    expect(b.history.at(-1)).toMatchObject({ action: 'paid', note: 'K100 cash' });
   });
 });

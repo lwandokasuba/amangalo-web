@@ -5,8 +5,8 @@ import type {
   addMemberSchema, attendeeActionSchema, checkInSchema, createClassSchema, memberCashSchema, memberMomoSchema, takeSpotSchema, updateMemberSchema,
 } from '@/lib/schemas';
 import {
-  addDays, applyMemberPayment, featuresOf, isActiveMember, memberPrice, memberStatus, normalizePhone, spotsLeft, todayIn,
-  type Attendee, type Booking, type Member, type MemberView, type PaymentEntry, type Venue,
+  addDays, applyMemberPayment, applyPayment, featuresOf, isActiveMember, memberPrice, memberStatus, normalizePhone, spotsLeft, todayIn,
+  type Attendee, type Booking, type Member, type MemberView, type Venue,
 } from '@/lib/venues';
 import type { Caller } from './auth';
 import { adminDb } from './firebaseAdmin';
@@ -311,11 +311,10 @@ export async function attendeeAction(caller: Caller, venueId: string, bookingId:
       ? b.class.attendees.filter((x) => x.id !== attendeeId)
       : b.class.attendees.map((x) => (x.id !== attendeeId ? x : input.action === 'check_in' ? { ...x, checkedInAt: x.checkedInAt ?? now } : { ...x, paid: true }));
     // The desk marks a spot paid when it takes the money in person, so it counts as cash in the desk and Money totals.
-    const takes = input.action === 'paid' && !a.paid && a.price > 0;
-    const payments = takes
-      ? [...b.payments, { id: randomSuffix(8), at: now, by: caller.uid, byName: actorName(caller, v), amount: a.price, method: 'cash', ref: `${b.class.name} · ${a.name}` } satisfies PaymentEntry]
-      : b.payments;
-    tx.update(ref, { 'class.attendees': attendees, ...(takes ? { payments, paid: payments.filter((p) => !p.voided).reduce((t, p) => t + p.amount, 0) } : {}), updatedAt: now });
+    if (input.action === 'paid' && !a.paid && a.price > 0) {
+      applyPayment(b, { id: randomSuffix(8), at: now, by: caller.uid, byName: actorName(caller, v), amount: a.price, method: 'cash', ref: `${b.class.name} · ${a.name}` });
+    }
+    tx.update(ref, { 'class.attendees': attendees, payments: b.payments, paid: b.paid, history: b.history ?? [], updatedAt: now });
   });
   await touchVenue(venueId);
 }

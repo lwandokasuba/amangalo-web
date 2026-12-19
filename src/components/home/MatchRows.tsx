@@ -3,7 +3,7 @@ import { ChevronRight } from 'lucide-react';
 import { Pill } from '@/components/ui/status';
 import { cn } from '@/lib/cn';
 import { outcome, type MyMatch } from '@/lib/myMatches';
-import { LIST, ROW } from './CompetitionList';
+import { LIST, ROW } from '@/components/ui/list';
 
 const when = (at: number | null) => (at ? new Date(at).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Time to be set');
 

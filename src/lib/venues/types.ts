@@ -140,6 +140,8 @@ export type BookingStatus =
   | 'declined';
 
 export const ACTIVE_STATUSES: BookingStatus[] = ['pending', 'awaiting_payment', 'confirmed'];
+/** Bookings the venue is owed for: accepted, whether played yet or not. */
+export const DUE_STATUSES: BookingStatus[] = ['awaiting_payment', 'confirmed', 'completed', 'no_show'];
 /** Bookings that gave their slot back. */
 export const FREED_STATUSES: BookingStatus[] = ['cancelled', 'expired', 'declined'];
 

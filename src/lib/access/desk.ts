@@ -1,4 +1,4 @@
-import type { Booking, BookingStatus, PaymentEntry } from '@/lib/venues/types';
+import { DUE_STATUSES, type Booking, type BookingStatus, type PaymentEntry } from '@/lib/venues/types';
 import { can, type Role } from './roles';
 
 interface MoneyFields {
@@ -23,8 +23,6 @@ export type DeskSummary =
   | { kind: 'money'; expected: number; collected: number }
   | { kind: 'cash'; cashTaken: number };
 
-/** Bookings the venue is owed for: accepted, whether played yet or not. */
-export const DUE_STATUSES: BookingStatus[] = ['awaiting_payment', 'confirmed', 'completed', 'no_show'];
 
 /** What a booking brings in: its price, or for a class what each person on it pays. */
 const dueFor = (b: MoneyFields) => (b.kind === 'class' ? (b.class?.attendees ?? []).reduce((a, x) => a + x.price, 0) : b.price);

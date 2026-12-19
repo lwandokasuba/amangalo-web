@@ -5,7 +5,7 @@ import {
 } from '@/lib/access';
 import type { Venue } from '@/lib/venues';
 import { adminDb } from './firebaseAdmin';
-import { memberRef, membersRef, newOrgId, orgIdsOf, orgRef, paymentAccountsRef, userAccessRef } from './orgRepo';
+import { memberRef, membersRef, newOrgId, orgIdsOf, orgRef, paymentAccountDoc, paymentAccountsRef, userAccessRef } from './orgRepo';
 import { COLLECTIONS } from './repo';
 import { VENUE_COLLECTIONS, venueRef } from './venueRepo';
 
@@ -119,14 +119,11 @@ export async function migrateVenuesToOrgs(limit = 100): Promise<{ migrated: numb
   const all = await adminDb.collection(VENUE_COLLECTIONS.venues)
     .select('orgId', 'managerIds', 'staffIds', 'paymentsConnected', 'paymentAccountId').get();
   const todo = all.docs.filter((d) => needsMigration(d.data() as LegacyVenueState)).map((d) => d.id);
-  let migrated = 0;
-  for (const id of todo.slice(0, limit)) {
-    await migrateVenue(id);
-    migrated += 1;
-  }
-  const left = todo.length - migrated;
-  if (left === 0) await MIGRATION_DONE().set({ done: true, version: MIGRATION_VERSION, at: Date.now() });
-  return { migrated, left };
+  const batch = todo.slice(0, limit);
+  for (const id of batch) await migrateVenue(id);
+  const left = todo.length - batch.length;
+  if (left === 0) await MIGRATION_DONE().set({ version: MIGRATION_VERSION, at: Date.now() });
+  return { migrated: batch.length, left };
 }
 
 /** Profile names (users/{uid}.displayName), the same names the rest of the app shows. */
@@ -157,7 +154,7 @@ async function migrateVenue(id: string): Promise<void> {
     const patch: Record<string, unknown> = { orgId, managerIds: FieldValue.delete(), staffIds: FieldValue.delete() };
     if (secret?.exists) {
       const account = paymentAccountsRef(orgId).doc();
-      tx.create(account, { ...secret.data(), label: `${v.name} MoMo`, createdAt: now, createdBy: null });
+      tx.create(account, paymentAccountDoc(secret.data() as { provider: string; creds: string }, `${v.name} MoMo`, null, now));
       tx.delete(secretRef);
       patch.paymentAccountId = account.id;
     } else if (secret) {
