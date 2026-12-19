@@ -231,7 +231,9 @@ export const connectPaymentsSchema = z.object({
   apiKey: z.string().trim().min(8).max(400),
   webhookSecret: z.string().trim().min(8).max(400),
   accountId: z.string().trim().max(100).default(''),
+  label: z.string().trim().max(40).default(''),
 });
+export const usePaymentAccountSchema = z.object({ accountId: z.string().min(1).max(40) });
 export const autoScheduleSchema = z.object({
   venueId: z.string().min(1).max(40),
   from: dateStr,

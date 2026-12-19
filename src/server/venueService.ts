@@ -24,6 +24,7 @@ import { PaymentError, providerFor, type Network } from './payments';
 import { decryptCreds, encryptCreds } from './payments/secrets';
 import { compRef, matchesRef, participantsRef } from './repo';
 import { activePerks, memberByUid, planOf } from './memberRepo';
+import { paymentAccountsRef } from './orgRepo';
 import { createOrg, forgetVenue, migrateVenuesToOrgs, myGrants, ownedOrgId, prepareGrant, prepareRevoke, venueRole, venueTeam } from './orgService';
 import { rateLimit, touchCompetition } from './shared';
 import {
@@ -1176,6 +1177,12 @@ export async function myVenues(caller: Caller) {
 /* Mobile-money deposits                                               */
 /* ------------------------------------------------------------------ */
 
+type SecretDoc = { provider: 'pawapay' | 'fake'; creds: string };
+
+/**
+ * Connects MoMo for a venue. With an organisation, the keys go into one of its
+ * payment accounts, which its other venues can then use without re-entering them.
+ */
 export async function connectPayments(caller: Caller, venueId: string, input: z.output<typeof connectPaymentsSchema>) {
   const v = await loadVenue(venueId);
   await requireCap(v, caller, 'ownerOnly');
@@ -1187,8 +1194,43 @@ export async function connectPayments(caller: Caller, venueId: string, input: z.
   } catch (err) {
     throw badRequest(err instanceof Error ? `Could not connect: ${err.message}` : 'Could not connect.');
   }
-  await adminDb.collection(VENUE_COLLECTIONS.venueSecrets).doc(venueId).set({ provider: input.provider, creds: encryptCreds(creds), updatedAt: Date.now() });
-  await venueRef(venueId).update({ paymentsConnected: true, paymentProvider: input.provider, updatedAt: Date.now() });
+  const secret: SecretDoc & { updatedAt: number } = { provider: input.provider, creds: encryptCreds(creds), updatedAt: Date.now() };
+  if (v.orgId) {
+    const ref = paymentAccountsRef(v.orgId).doc();
+    await ref.set({ ...secret, label: input.label || `${v.name} MoMo`, createdAt: Date.now(), createdBy: caller.uid });
+    await adminDb.collection(VENUE_COLLECTIONS.venueSecrets).doc(venueId).delete();
+    await venueRef(venueId).update({ paymentsConnected: true, paymentProvider: input.provider, paymentAccountId: ref.id, updatedAt: Date.now() });
+  } else {
+    await adminDb.collection(VENUE_COLLECTIONS.venueSecrets).doc(venueId).set(secret);
+    await venueRef(venueId).update({ paymentsConnected: true, paymentProvider: input.provider, updatedAt: Date.now() });
+  }
+  await touchVenue(venueId);
+}
+
+/** The organisation's MoMo accounts (no keys), and which venues collect into each. */
+export async function listPaymentAccounts(caller: Caller, venueId: string) {
+  const v = await loadVenue(venueId);
+  await requireCap(v, caller, 'ownerOnly');
+  if (!v.orgId) return { current: v.paymentsConnected ? 'own' : null, accounts: [] };
+  const [accounts, venues] = await Promise.all([
+    paymentAccountsRef(v.orgId).get(),
+    adminDb.collection(VENUE_COLLECTIONS.venues).where('orgId', '==', v.orgId).limit(50).get(),
+  ]);
+  const using = (id: string) => venues.docs.filter((d) => (d.data() as Venue).paymentAccountId === id).map((d) => (d.data() as Venue).name);
+  return {
+    current: v.paymentAccountId ?? (v.paymentsConnected ? 'own' : null),
+    accounts: accounts.docs.map((d) => ({ id: d.id, label: d.data().label as string, provider: d.data().provider as string, venues: using(d.id) })),
+  };
+}
+
+/** Collect into an account the organisation already has. */
+export async function usePaymentAccount(caller: Caller, venueId: string, accountId: string) {
+  const v = await loadVenue(venueId);
+  await requireCap(v, caller, 'ownerOnly');
+  const snap = v.orgId ? await paymentAccountsRef(v.orgId).doc(accountId).get() : null;
+  if (!snap?.exists) throw notFound('That payment account is not in your organisation.');
+  await venueRef(venueId).update({ paymentsConnected: true, paymentProvider: (snap.data() as SecretDoc).provider, paymentAccountId: accountId, updatedAt: Date.now() });
+  await adminDb.collection(VENUE_COLLECTIONS.venueSecrets).doc(venueId).delete();
   await touchVenue(venueId);
 }
 
@@ -1196,14 +1238,18 @@ export async function disconnectPayments(caller: Caller, venueId: string) {
   const v = await loadVenue(venueId);
   await requireCap(v, caller, 'ownerOnly');
   await adminDb.collection(VENUE_COLLECTIONS.venueSecrets).doc(venueId).delete();
-  await venueRef(venueId).update({ paymentsConnected: false, paymentProvider: null, updatedAt: Date.now() });
+  await venueRef(venueId).update({ paymentsConnected: false, paymentProvider: null, paymentAccountId: null, updatedAt: Date.now() });
   await touchVenue(venueId);
 }
 
+/** The keys a venue collects with: its organisation's account, or (older venues) its own. */
 export async function venueCreds(venueId: string) {
-  const snap = await adminDb.collection(VENUE_COLLECTIONS.venueSecrets).doc(venueId).get();
+  const v = await loadVenue(venueId);
+  const snap = v.orgId && v.paymentAccountId
+    ? await paymentAccountsRef(v.orgId).doc(v.paymentAccountId).get()
+    : await adminDb.collection(VENUE_COLLECTIONS.venueSecrets).doc(venueId).get();
   if (!snap.exists) throw badRequest('This venue has not connected mobile-money payments.');
-  const data = snap.data() as { provider: 'pawapay' | 'fake'; creds: string };
+  const data = snap.data() as SecretDoc;
   const provider = providerFor(data.provider);
   if (!provider) throw badRequest('This venue’s payment provider is not available.');
   return { provider, creds: decryptCreds(data.creds) };

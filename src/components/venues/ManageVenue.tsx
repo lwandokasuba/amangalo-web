@@ -47,7 +47,6 @@ export function ManageVenue({ venue }: { venue: Venue }) {
           <Tabs.Content value="hours"><HoursTab venue={venue} /></Tabs.Content>
           <Tabs.Content value="prices"><PricesTab venue={venue} /></Tabs.Content>
           <Tabs.Content value="rules"><RulesTab venue={venue} /></Tabs.Content>
-          <Tabs.Content value="payments"><PaymentsTab venue={venue} owner={owner} /></Tabs.Content>
           <Tabs.Content value="share"><ShareTab venue={venue} /></Tabs.Content>
           <Tabs.Content value="details"><DetailsTab venue={venue} owner={owner} anonymous={Boolean(user?.isAnonymous)} /></Tabs.Content>
         </div>
@@ -56,7 +55,7 @@ export function ManageVenue({ venue }: { venue: Venue }) {
   );
 }
 
-const TABS = { photos: 'Photos', courts: 'Courts', features: 'Classes and members', hours: 'Hours', prices: 'Prices', rules: 'Booking rules', payments: 'Payments', share: 'Share', details: 'Details' } as const;
+const TABS = { photos: 'Photos', courts: 'Courts', features: 'Classes and members', hours: 'Hours', prices: 'Prices', rules: 'Booking rules', share: 'Share', details: 'Details' } as const;
 
 function CourtsTab({ venue }: { venue: Venue }) {
   const [courts, setCourts] = useState<Court[]>(venue.courts);
@@ -214,54 +213,6 @@ function RulesTab({ venue }: { venue: Venue }) {
         deposit: depKind === 'none' ? null : { kind: depKind, value: Number(depValue) || 0 },
         status: paused ? 'paused' : 'active',
       })}>Save rules</Button>
-    </div>
-  );
-}
-
-function PaymentsTab({ venue, owner }: { venue: Venue; owner: boolean }) {
-  const router = useRouter();
-  const [providers, setProviders] = useState<string[]>(['pawapay']);
-  const [provider, setProvider] = useState<'pawapay' | 'fake'>('pawapay');
-  const [apiKey, setApiKey] = useState('');
-  const [secret, setSecret] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ tone: 'error' | 'success'; text: string } | null>(null);
-  useEffect(() => { api<{ providers: string[] }>(`/api/venues/${venue.id}/payments/connect`).then((r) => setProviders(r.providers)).catch(() => undefined); }, [venue.id]);
-
-  const run = async (fn: () => Promise<unknown>, ok: string) => {
-    setBusy(true);
-    setMsg(null);
-    try { await fn(); setMsg({ tone: 'success', text: ok }); router.refresh(); } catch (err) { setMsg({ tone: 'error', text: err instanceof ApiError ? err.message : 'Failed.' }); } finally { setBusy(false); }
-  };
-
-  if (!owner) return <Notice>Only the owner can connect payments.</Notice>;
-  return (
-    <div className="space-y-4">
-      <Notice tone="accent" title="Deposits go straight to you">
-        Players pay by MTN, Airtel or Zamtel mobile money into <strong>your own</strong> pawaPay merchant account. Amangalo never holds your money and takes no commission.
-      </Notice>
-      {venue.paymentsConnected ? (
-        <div className="flex items-center justify-between rounded-md border border-success/50 p-3">
-          <span>Connected: <strong>{venue.paymentProvider === 'fake' ? 'Test payments' : 'pawaPay'}</strong></span>
-          <Button variant="danger" size="sm" loading={busy} onClick={() => run(() => api(`/api/venues/${venue.id}/payments/connect`, { method: 'DELETE' }), 'Disconnected.')}>Disconnect</Button>
-        </div>
-      ) : (
-        <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); void run(() => api(`/api/venues/${venue.id}/payments/connect`, { body: { provider, apiKey: apiKey.trim(), webhookSecret: secret.trim() || apiKey.trim(), accountId: '' } }), 'Connected. Players can now pay deposits.'); }}>
-          {providers.length > 1 ? (
-            <Field label="Provider" htmlFor="prov"><Select id="prov" value={provider} onChange={(e) => setProvider(e.target.value as typeof provider)}>{providers.map((p) => <option key={p} value={p}>{p === 'fake' ? 'Test payments (no real money)' : 'pawaPay'}</option>)}</Select></Field>
-          ) : null}
-          <Field label="API token" htmlFor="key" hint={provider === 'pawapay' ? 'From your pawaPay dashboard. Prefix with “sandbox:” to use the sandbox.' : 'Any value starting with test_'}><Input id="key" value={apiKey} onChange={(e) => setApiKey(e.target.value)} autoComplete="off" /></Field>
-          {provider === 'fake' ? <Field label="Webhook secret" htmlFor="sec"><Input id="sec" value={secret} onChange={(e) => setSecret(e.target.value)} autoComplete="off" /></Field> : null}
-          {provider === 'pawapay' ? (
-            <p className="text-xs text-fg-3">
-              In pawaPay, set the deposit callback URL to <span className="break-all font-mono text-fg-2">{typeof window !== 'undefined' ? window.location.origin : ''}/api/payments/webhook/pawapay?v={venue.id}</span>.
-            </p>
-          ) : null}
-          {msg ? <Notice tone={msg.tone}>{msg.text}</Notice> : null}
-          <Button type="submit" loading={busy} disabled={apiKey.trim().length < 8}>Test and connect</Button>
-        </form>
-      )}
-      {venue.paymentsConnected && msg ? <Notice tone={msg.tone}>{msg.text}</Notice> : null}
     </div>
   );
 }

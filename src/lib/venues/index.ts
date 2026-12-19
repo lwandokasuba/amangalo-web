@@ -3,6 +3,7 @@ export * from './fixtures';
 export * from './intervals';
 export * from './members';
 export * from './messages';
+export * from './money';
 export * from './pricing';
 export * from './series';
 export * from './time';

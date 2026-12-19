@@ -86,6 +86,8 @@ export interface Venue {
   payTo: string;
   paymentsConnected: boolean;
   paymentProvider: 'pawapay' | 'fake' | null;
+  /** The organisation's MoMo account this venue collects into. Older venues keep their own keys until reconnected. */
+  paymentAccountId?: string | null;
   /** Optional features: classes, memberships, check-in. Courts are always on. */
   features?: Partial<VenueFeatures>;
   /** Membership plans, when memberships are on. */

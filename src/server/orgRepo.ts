@@ -3,11 +3,13 @@ import type { DocumentSnapshot } from 'firebase-admin/firestore';
 import { adminDb } from './firebaseAdmin';
 
 /** Organisations, their members and each user's organisations. All server-only (see firestore.rules). */
-const ORG_COLLECTIONS = { orgs: 'orgs', members: 'members', userAccess: 'userAccess' } as const;
+const ORG_COLLECTIONS = { orgs: 'orgs', members: 'members', userAccess: 'userAccess', paymentAccounts: 'paymentAccounts' } as const;
 
 export const orgRef = (id: string) => adminDb.collection(ORG_COLLECTIONS.orgs).doc(id);
 export const membersRef = (orgId: string) => orgRef(orgId).collection(ORG_COLLECTIONS.members);
 export const memberRef = (orgId: string, uid: string) => membersRef(orgId).doc(uid);
+/** MoMo collection accounts (encrypted provider keys), shared by the organisation's venues. */
+export const paymentAccountsRef = (orgId: string) => orgRef(orgId).collection(ORG_COLLECTIONS.paymentAccounts);
 /**
  * `{ orgIds: string[]; ownedOrgId?: string }`: the organisations a user belongs to and the one they own,
  * so "my venues" and "which organisation does a new venue join" need no query.

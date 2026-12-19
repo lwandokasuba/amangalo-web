@@ -1,8 +1,8 @@
-import type { BookingStatus, PaymentEntry } from '@/lib/venues/types';
+import type { Booking, BookingStatus, PaymentEntry } from '@/lib/venues/types';
 import { can, type Role } from './roles';
 
 interface MoneyFields {
-  kind: 'booking' | 'block';
+  kind: Booking['kind'];
   status: BookingStatus;
   price: number;
   paid: number;
