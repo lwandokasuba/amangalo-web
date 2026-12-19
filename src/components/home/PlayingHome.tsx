@@ -12,6 +12,7 @@ import { CaptainCard } from './CaptainCard';
 import { CompetitionList } from './CompetitionList';
 import { FollowingList } from './FollowingList';
 import { MatchRows } from './MatchRows';
+import { MembershipCards } from './MembershipCards';
 
 const more = (href: string, label: string) => <Link href={href} className="text-xs text-fg-2 hover:text-fg">{label}</Link>;
 
@@ -45,6 +46,7 @@ export function PlayingHome() {
         </Notice>
       ) : null}
       {action ? <CaptainCard key={action.match.matchId} kind={action.kind} match={action.match} onDone={() => void matches.reload()} /> : null}
+      <MembershipCards />
       {next.length ? <section><SectionTitle action={more('/matches', 'All matches')}>Next up</SectionTitle><MatchRows items={next} /></section> : null}
       {soon.length ? <section><SectionTitle action={more('/bookings', 'All bookings')}>Your bookings</SectionTitle><BookingRows items={soon} /></section> : null}
       <CompetitionList title="You play in" items={playing} />

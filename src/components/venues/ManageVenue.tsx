@@ -18,30 +18,12 @@ import { formatKwacha } from '@/lib/venues/pricing';
 import { fmtMinutes, WEEKDAYS } from '@/lib/venues/time';
 import { SPORT_LABEL, SPORTS, type Court, type PriceRule, type Venue } from '@/lib/venues/types';
 import { PhotosTab } from './PhotosTab';
+import { FeaturesTab } from './settings/FeaturesTab';
+import { useSave } from './settings/useSave';
 
 const tab = 'shrink-0 whitespace-nowrap relative inline-flex h-12 items-center px-3 text-base text-fg-2 lg:h-10 lg:text-sm data-[state=active]:font-medium data-[state=active]:text-fg data-[state=active]:after:absolute data-[state=active]:after:inset-x-3 data-[state=active]:after:bottom-[-1px] data-[state=active]:after:h-0.5 data-[state=active]:after:bg-accent';
 const toMin = (s: string) => { const [h, m] = s.split(':').map(Number); return h * 60 + (m || 0); };
 const toTime = (m: number) => fmtMinutes(m === 1440 ? 1439 : m);
-
-function useSave(venueId: string) {
-  const router = useRouter();
-  const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ tone: 'error' | 'success'; text: string } | null>(null);
-  const save = async (patch: Record<string, unknown>) => {
-    setBusy(true);
-    setMsg(null);
-    try {
-      await api(`/api/venues/${venueId}`, { method: 'PATCH', body: patch });
-      setMsg({ tone: 'success', text: 'Saved.' });
-      router.refresh();
-    } catch (err) {
-      setMsg({ tone: 'error', text: err instanceof ApiError ? err.message : 'Could not save.' });
-    } finally {
-      setBusy(false);
-    }
-  };
-  return { busy, msg, save };
-}
 
 export function ManageVenue({ venue }: { venue: Venue }) {
   const { user } = useRequiredSession();
@@ -61,6 +43,7 @@ export function ManageVenue({ venue }: { venue: Venue }) {
         <div className="pt-4">
           <Tabs.Content value="photos"><PhotosTab venue={venue} /></Tabs.Content>
           <Tabs.Content value="courts"><CourtsTab venue={venue} /></Tabs.Content>
+          <Tabs.Content value="features"><FeaturesTab venue={venue} /></Tabs.Content>
           <Tabs.Content value="hours"><HoursTab venue={venue} /></Tabs.Content>
           <Tabs.Content value="prices"><PricesTab venue={venue} /></Tabs.Content>
           <Tabs.Content value="rules"><RulesTab venue={venue} /></Tabs.Content>
@@ -73,7 +56,7 @@ export function ManageVenue({ venue }: { venue: Venue }) {
   );
 }
 
-const TABS = { photos: 'Photos', courts: 'Courts', hours: 'Hours', prices: 'Prices', rules: 'Booking rules', payments: 'Payments', share: 'Share', details: 'Details' } as const;
+const TABS = { photos: 'Photos', courts: 'Courts', features: 'Classes and members', hours: 'Hours', prices: 'Prices', rules: 'Booking rules', payments: 'Payments', share: 'Share', details: 'Details' } as const;
 
 function CourtsTab({ venue }: { venue: Venue }) {
   const [courts, setCourts] = useState<Court[]>(venue.courts);

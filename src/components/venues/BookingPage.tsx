@@ -19,7 +19,7 @@ import { rememberBooking } from './RequestSheet';
 import { SlotChooser, type ChosenSlot } from './SlotChooser';
 import { useVenueLive } from './useVenueLive';
 import { STATUS_TEXT } from './statusText';
-import type { PollStatus } from '@/lib/momo';
+import { pollVenuePayment } from '@/lib/client/payments';
 
 /** Only bookings waiting on a deposit need the payment form. */
 const MomoPay = dynamic(() => import('@/components/momo/MomoPay').then((m) => m.MomoPay), { ssr: false });
@@ -119,7 +119,7 @@ function BookingView({ data, token, origin, reload }: { data: Data; token: strin
             payee={venue.name}
             pendingId={b.id}
             start={(phone, network) => api<{ paymentId: string }>(`/api/bookings/${encodeURIComponent(token)}/pay`, { body: { phone, network } }).then((r) => { track('deposit_started', { network }); return r; })}
-            poll={(id) => fetch(`/api/venues/${venue.id}/payments/${id}`, { cache: 'no-store' }).then((x) => x.json()).then((r: { status: PollStatus }) => r.status)}
+            poll={pollVenuePayment(venue.id)}
             onPaid={() => { track('deposit_paid'); reload(); }}
           />
         ) : (

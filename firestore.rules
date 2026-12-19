@@ -33,8 +33,8 @@ service cloud.firestore {
       }
     }
 
-    // Venue profile (courts, hours, prices) is public. Days, bookings, series and
-    // payments hold names and phone numbers, so they stay server-only.
+    // Venue profile (courts, hours, prices, membership plans) is public. Days, bookings,
+    // series, payments, members and check-ins hold names and phone numbers, so they stay server-only.
     match /venues/{venueId} {
       allow read: if true;
       allow write: if false;

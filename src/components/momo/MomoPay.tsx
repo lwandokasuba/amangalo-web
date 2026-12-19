@@ -26,10 +26,14 @@ export interface MomoPayProps {
   /** Names the payment in flight (stored under PENDING_PREFIX), so leaving and coming back resumes it. */
   pendingId: string;
   onPaid: () => void;
+  /** At the desk: the person whose phone gets the prompt, so the copy speaks to staff. */
+  payerName?: string;
+  /** Number to fill in (the member's); otherwise the last one used on this phone. */
+  defaultPhone?: string | null;
 }
 
 /** "Pay by MoMo" in five states: number, waiting for PIN, paid, failed, expired. */
-export function MomoPay({ amount, what, payee, start, poll, pendingId, onPaid }: MomoPayProps) {
+export function MomoPay({ amount, what, payee, start, poll, pendingId, onPaid, payerName, defaultPhone }: MomoPayProps) {
   const pendingKey = `${PENDING_PREFIX}${pendingId}`;
   const [state, setState] = useState<MomoState>({ kind: 'enter' });
   const [phone, setPhone] = useState('');
@@ -43,14 +47,14 @@ export function MomoPay({ amount, what, payee, start, poll, pendingId, onPaid }:
   current.current = state;
 
   useEffect(() => {
-    const saved = store.get<{ phone?: string }>(CONTACT, {});
-    if (saved.phone) {
-      setPhone(saved.phone);
-      setNetwork(guessNetwork(saved.phone) ?? 'mtn');
+    const initial = defaultPhone ?? store.get<{ phone?: string }>(CONTACT, {}).phone;
+    if (initial) {
+      setPhone(initial);
+      setNetwork(guessNetwork(initial) ?? 'mtn');
     }
     const pending = store.get<PendingPayment | null>(pendingKey, null);
     if (resumable(pending, Date.now())) setState({ kind: 'waiting', paymentId: pending.paymentId, startedAt: pending.startedAt });
-  }, [pendingKey]);
+  }, [pendingKey, defaultPhone]);
 
   const settle = useCallback((next: MomoState) => {
     setState(next);
@@ -81,7 +85,7 @@ export function MomoPay({ amount, what, payee, start, poll, pendingId, onPaid }:
     try {
       const { paymentId } = await start(phone, network);
       const startedAt = Date.now();
-      store.set(CONTACT, { ...store.get<object>(CONTACT, {}), phone });
+      if (!payerName) store.set(CONTACT, { ...store.get<object>(CONTACT, {}), phone });
       store.set(pendingKey, { paymentId, startedAt, amount, what, href: window.location.pathname } satisfies PendingPayment);
       setNow(startedAt);
       setState({ kind: 'waiting', paymentId, startedAt });
@@ -105,8 +109,8 @@ export function MomoPay({ amount, what, payee, start, poll, pendingId, onPaid }:
     const left = secondsLeft(state, now);
     return (
       <div role="status" aria-live="polite" className={cn(box, 'border-accent/60 bg-accent-soft')}>
-        <p className="flex items-center gap-2 font-semibold"><Smartphone size={20} aria-hidden className="text-accent-text" /> Check your phone</p>
-        <p className="text-sm text-fg-2">Your network is asking you to approve {formatKwacha(amount)} to {payee}. Enter your MoMo PIN on the prompt.</p>
+        <p className="flex items-center gap-2 font-semibold"><Smartphone size={20} aria-hidden className="text-accent-text" /> {payerName ? `Ask ${payerName} to check their phone` : 'Check your phone'}</p>
+        <p className="text-sm text-fg-2">{payerName ? 'Their' : 'Your'} network is asking to approve {formatKwacha(amount)} to {payee}. {payerName ? 'They enter their' : 'Enter your'} MoMo PIN on the prompt.</p>
         <p className="text-sm tnum text-fg-2"><Clock size={14} aria-hidden className="mr-1 inline" />{Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')} left · this page updates by itself</p>
       </div>
     );
@@ -134,7 +138,7 @@ export function MomoPay({ amount, what, payee, start, poll, pendingId, onPaid }:
           </button>
         ))}
       </div>
-      <Field label="Number to charge" htmlFor="momo-phone" hint="The prompt goes to this phone.">
+      <Field label="Number to charge" htmlFor="momo-phone" hint={payerName ? `The prompt goes to ${payerName}’s phone.` : 'The prompt goes to this phone.'}>
         <Input id="momo-phone" type="tel" inputMode="tel" autoComplete="tel" value={phone} required
           onChange={(e) => { setPhone(e.target.value); const g = guessNetwork(e.target.value); if (g) setNetwork(g); }} placeholder="097…" />
       </Field>

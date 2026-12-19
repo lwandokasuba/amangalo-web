@@ -11,10 +11,10 @@ import type {
   moveBookingSchema, recordPaymentSchema, seriesActionSchema, seriesSchema, updateVenueSchema,
 } from '@/lib/schemas';
 import {
-  ACTIVE_STATUSES, addDays, depositFor, expandWeekly, findConflict, localToUtc, normalizePhone, placeFixtures, priceBooking,
+  ACTIVE_STATUSES, addDays, applyMemberPayment, depositFor, memberPrice, expandWeekly, findConflict, localToUtc, normalizePhone, placeFixtures, priceBooking,
   removeRef, sameWeekOn, scheduleDates, SlotError, todayIn, upsert, validateSlot, VENUE_LIMITS, weekday,
   type Booking, type BookingStatus, type DayDoc, type FixtureInput, type Interval, type PaymentEntry, type Series,
-  type SwapOffer, type TeamSlot, type Venue,
+  type Member, type SwapOffer, type TeamSlot, type Venue,
 } from '@/lib/venues';
 import type { Caller } from './auth';
 import { adminDb } from './firebaseAdmin';
@@ -23,10 +23,11 @@ import { joinCode, randomSuffix, searchKeywords, secretToken, sha256, slugify } 
 import { PaymentError, providerFor, type Network } from './payments';
 import { decryptCreds, encryptCreds } from './payments/secrets';
 import { compRef, matchesRef, participantsRef } from './repo';
+import { activePerks, memberByUid, planOf } from './memberRepo';
 import { createOrg, forgetVenue, migrateVenuesToOrgs, myGrants, ownedOrgId, prepareGrant, prepareRevoke, venueRole, venueTeam } from './orgService';
 import { rateLimit, touchCompetition } from './shared';
 import {
-  bookingsRef, dayRef, paymentsRef, seriesRef, touchVenue, VENUE_COLLECTIONS, venueRef,
+  bookingsRef, dayRef, membersRef, paymentsRef, seriesRef, touchVenue, VENUE_COLLECTIONS, venueRef,
 } from './venueRepo';
 
 const MIN = 60 * 1000;
@@ -45,23 +46,23 @@ function assertCan(role: Role | null, cap: Capability): Role {
 }
 
 /** The caller's role at the venue, if it has the capability (see src/lib/access/roles.ts). */
-async function requireCap(v: Venue, caller: Caller, cap: Capability): Promise<Role> {
+export async function requireCap(v: Venue, caller: Caller, cap: Capability): Promise<Role> {
   return assertCan(await venueRole(v, caller.uid), cap);
 }
 
-async function loadVenue(id: string, tx?: Transaction): Promise<Venue> {
+export async function loadVenue(id: string, tx?: Transaction): Promise<Venue> {
   const snap = tx ? await tx.get(venueRef(id)) : await venueRef(id).get();
   if (!snap.exists) throw notFound('Venue not found.');
   return { ...(snap.data() as Venue), id };
 }
 
-function actorName(caller: Caller | null, v: Venue) {
+export function actorName(caller: Caller | null, v: Venue) {
   if (!caller) return 'Amangalo';
   if (caller.uid === v.ownerId) return v.ownerName || caller.name;
   return caller.isAnonymous ? 'Staff' : caller.name;
 }
 
-function entry(caller: Caller | null, v: Venue, action: string, note?: string) {
+export function entry(caller: Caller | null, v: Venue, action: string, note?: string) {
   return { at: Date.now(), by: caller?.uid ?? null, byName: actorName(caller, v), action, ...(note ? { note } : {}) };
 }
 
@@ -148,6 +149,7 @@ export async function updateVenue(caller: Caller, id: string, patch: z.output<ty
     });
   }
   if (patch.priceRules) update.priceRules = patch.priceRules.map((r) => ({ ...r, id: r.id ?? `p${randomSuffix(5)}` }));
+  if (patch.plans) update.plans = patch.plans.map((p) => ({ ...p, id: p.id ?? `m${randomSuffix(5)}` }));
   if (patch.name || patch.area || patch.city) {
     update.keywords = searchKeywords(`${patch.name ?? v.name} ${patch.area ?? v.area} ${patch.city ?? v.city}`);
   }
@@ -191,7 +193,7 @@ function intervalFor(b: Booking): Interval {
     k: b.kind === 'block' ? 'block' : hold ? 'hold' : 'booking',
     ref: b.id,
     ...(hold && b.holdExpiresAt ? { until: b.holdExpiresAt } : {}),
-    label: b.kind === 'block' ? b.customerName : undefined,
+    label: b.kind === 'block' ? b.customerName : b.kind === 'class' ? b.class?.name : undefined,
   };
 }
 
@@ -216,6 +218,8 @@ interface CreateOpts {
   internal?: boolean;
   /** Don't bump caches; the caller touches every date once at the end. */
   quiet?: boolean;
+  /** A class: the court is held and people take spots on it. */
+  classInfo?: { name: string; spots: number; price: number };
 }
 
 export async function createBooking(caller: Caller, venueId: string, input: z.output<typeof createBookingSchema>, opts: CreateOpts = {}) {
@@ -230,12 +234,15 @@ export async function createBooking(caller: Caller, venueId: string, input: z.ou
     await rateLimit(`book:${caller.uid}`, 10, HOUR);
   }
   const { court, startAt, endAt } = asSlotError(() => validateSlot(venue, input, now, { staff }));
+  const held = opts.kind === 'block' || opts.kind === 'class';
+  // Members get their plan's perks on their own bookings: the member rate and no deposit.
+  const perks = staff || held ? null : activePerks(venue, await memberByUid(venueId, caller.uid), todayIn(venue.timezone, now));
   const priced = priceBooking(venue, court, input.date, input.startMin, input.endMin);
-  const price = input.priceOverride ? input.priceOverride.amount : priced.total;
-  const depositDue = opts.kind === 'block' ? 0 : depositFor(venue, price);
+  const price = held ? 0 : input.priceOverride ? input.priceOverride.amount : memberPrice(priced.total, perks);
+  const depositDue = held || perks?.noDeposit ? 0 : depositFor(venue, price);
 
   let status: BookingStatus;
-  if (staff || opts.kind === 'block') status = 'confirmed';
+  if (staff || held) status = 'confirmed';
   else if (venue.bookingMode === 'instant') status = depositDue > 0 ? 'awaiting_payment' : 'confirmed';
   else status = 'pending';
 
@@ -283,8 +290,9 @@ export async function createBooking(caller: Caller, venueId: string, input: z.ou
       customerPhone: input.customerPhone ? normalizePhone(input.customerPhone) : null,
       customerUid: staff ? null : caller.uid,
       price,
-      priceLines: priced.lines,
+      priceLines: held ? [] : priced.lines,
       priceOverride: input.priceOverride ?? null,
+      ...(opts.classInfo ? { class: { ...opts.classInfo, attendees: [] } } : {}),
       depositDue,
       paid: payments.reduce((a, p) => a + p.amount, 0),
       payments,
@@ -293,7 +301,7 @@ export async function createBooking(caller: Caller, venueId: string, input: z.ou
       note: input.note,
       checkedInAt: null,
       cancelReason: null,
-      history: [entry(caller, venue, staff ? (opts.kind === 'block' ? 'blocked' : 'booked') : 'requested')],
+      history: [entry(caller, venue, staff ? (opts.kind === 'block' ? 'blocked' : opts.kind === 'class' ? 'class added' : 'booked') : 'requested')],
       createdBy: caller.uid,
       createdAt: now,
       updatedAt: now,
@@ -1192,7 +1200,7 @@ export async function disconnectPayments(caller: Caller, venueId: string) {
   await touchVenue(venueId);
 }
 
-async function venueCreds(venueId: string) {
+export async function venueCreds(venueId: string) {
   const snap = await adminDb.collection(VENUE_COLLECTIONS.venueSecrets).doc(venueId).get();
   if (!snap.exists) throw badRequest('This venue has not connected mobile-money payments.');
   const data = snap.data() as { provider: 'pawapay' | 'fake'; creds: string };
@@ -1226,35 +1234,46 @@ export async function collectPayment(
   if (!phone) throw badRequest('That phone number doesn’t look right.');
   await rateLimit(`collect:${venueId}:${bookingId}`, 6, HOUR);
 
-  const { provider, creds } = await venueCreds(venueId);
+  const paymentId = await startCollection(venue, {
+    target: { bookingId }, amount, phone, network: input.network, description: `${venue.name} ${b.code}`, origin: opts.origin, requestedBy: caller?.uid ?? null,
+  });
+  if (b.status === 'awaiting_payment') {
+    // Give the customer time to approve the prompt.
+    await mutateBooking(venueId, bookingId, (bk, v, _d, n) => {
+      if (bk.status === 'awaiting_payment') bk.holdExpiresAt = Math.max(bk.holdExpiresAt ?? 0, holdUntil(v, bk.startAt, n, 15 * MIN));
+    });
+  }
+  return { paymentId, amount };
+}
+
+/** What a MoMo payment pays for: a booking, or a member's plan. */
+export type PaymentTarget = { bookingId: string } | { memberId: string };
+
+/** Writes the payment record and sends the PIN prompt to the payer's phone. Returns the payment id to poll. */
+export async function startCollection(venue: Venue, req: { target: PaymentTarget; amount: number; phone: string; network: Network; description: string; origin: string; requestedBy: string | null }) {
+  const { provider, creds } = await venueCreds(venue.id);
   const paymentId = randomUUID();
   const now = Date.now();
-  await paymentsRef(venueId).doc(paymentId).set({
-    bookingId, amount, phone, network: input.network, provider: provider.id, providerRef: null, status: 'pending', createdAt: now, settledAt: null,
-    requestedBy: caller?.uid ?? null,
+  await paymentsRef(venue.id).doc(paymentId).set({
+    ...req.target, amount: req.amount, phone: req.phone, network: req.network, provider: provider.id, providerRef: null, status: 'pending',
+    createdAt: now, settledAt: null, requestedBy: req.requestedBy,
   });
-  await adminDb.collection('paymentRefs').doc(paymentId).set({ venueId, createdAt: now });
+  await adminDb.collection('paymentRefs').doc(paymentId).set({ venueId: venue.id, createdAt: now });
   try {
     const res = await provider.requestCollection(creds, {
       reference: paymentId,
-      amount,
-      phone,
-      network: input.network as Network,
-      description: `${venue.name} ${b.code}`,
-      callbackUrl: `${opts.origin}/api/payments/webhook/${provider.id}?v=${venueId}`,
+      amount: req.amount,
+      phone: req.phone,
+      network: req.network,
+      description: req.description,
+      callbackUrl: `${req.origin}/api/payments/webhook/${provider.id}?v=${venue.id}`,
     });
-    await paymentsRef(venueId).doc(paymentId).update({ providerRef: res.providerRef, status: res.status });
-    if (b.status === 'awaiting_payment') {
-      // Give the customer time to approve the prompt.
-      await mutateBooking(venueId, bookingId, (bk, v, _d, n) => {
-        if (bk.status === 'awaiting_payment') bk.holdExpiresAt = Math.max(bk.holdExpiresAt ?? 0, holdUntil(v, bk.startAt, n, 15 * MIN));
-      });
-    }
+    await paymentsRef(venue.id).doc(paymentId).update({ providerRef: res.providerRef, status: res.status });
   } catch (err) {
-    await paymentsRef(venueId).doc(paymentId).update({ status: 'failed' });
+    await paymentsRef(venue.id).doc(paymentId).update({ status: 'failed' });
     throw badRequest(err instanceof PaymentError ? err.message : 'Could not start the payment. Try again.');
   }
-  return { paymentId, amount };
+  return paymentId;
 }
 
 /** Idempotently applies a provider outcome to the payment and its booking. */
@@ -1267,17 +1286,29 @@ export async function settlePayment(venueId: string, paymentId: string, status: 
     const venue = await loadVenue(venueId, tx);
     const pSnap = await tx.get(ref);
     if (!pSnap.exists) throw notFound('Payment not found.');
-    const p = pSnap.data() as { bookingId: string; amount: number; network: string; status: string; providerRef: string | null };
+    const p = pSnap.data() as { bookingId?: string; memberId?: string; amount: number; network: string; status: string; providerRef: string | null };
     if (p.status === 'successful' || p.status === 'failed') return;
-    const bSnap = await tx.get(bookingsRef(venueId).doc(p.bookingId));
-    const b = { ...(bSnap.data() as Booking), id: p.bookingId };
+    const momo: PaymentEntry = {
+      id: paymentId.slice(0, 12), at: Date.now(), by: null, byName: 'Mobile money', amount: p.amount, method: 'online', ref: `${p.network.toUpperCase()} ${paymentId.slice(0, 8)}`,
+    };
+    if (p.memberId) {
+      const mRef = membersRef(venueId).doc(p.memberId);
+      const mSnap = await tx.get(mRef);
+      tx.update(ref, { status, settledAt: Date.now() });
+      changed = true;
+      const plan = mSnap.exists ? planOf(venue, (mSnap.data() as Member).planId) : null;
+      if (status !== 'successful' || !plan) return;
+      const m = applyMemberPayment({ ...(mSnap.data() as Member), id: mSnap.id }, plan, todayIn(venue.timezone), momo, Date.now());
+      tx.update(mRef, { payments: m.payments, paidUntil: m.paidUntil, updatedAt: m.updatedAt });
+      return;
+    }
+    const bSnap = await tx.get(bookingsRef(venueId).doc(p.bookingId!));
+    const b = { ...(bSnap.data() as Booking), id: p.bookingId! };
     const day = await readDay(tx, venueId, b.date);
     tx.update(ref, { status, settledAt: Date.now() });
     changed = true;
     if (status !== 'successful') return;
-    applyPayment(b, venue, {
-      id: paymentId.slice(0, 12), at: Date.now(), by: null, byName: 'Mobile money', amount: p.amount, method: 'online', ref: `${p.network.toUpperCase()} ${paymentId.slice(0, 8)}`,
-    });
+    applyPayment(b, venue, momo);
     if (ACTIVE_STATUSES.includes(b.status)) day.busy[b.courtId] = upsert(day.busy[b.courtId], intervalFor(b));
     writeDay(tx, venueId, day);
     tx.set(bookingsRef(venueId).doc(b.id), bookingDoc(b), { merge: true });

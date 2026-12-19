@@ -1,3 +1,5 @@
+import type { ClassInfo, Plan, VenueFeatures } from './members';
+
 /** Venue and booking domain types. Times: UTC ms for instants, venue-local minutes for slots. */
 
 export const SPORTS = ['football', 'futsal', 'basketball', 'netball', 'volleyball', 'tennis', 'padel', 'pool', 'gaming', 'other'] as const;
@@ -84,6 +86,10 @@ export interface Venue {
   payTo: string;
   paymentsConnected: boolean;
   paymentProvider: 'pawapay' | 'fake' | null;
+  /** Optional features: classes, memberships, check-in. Courts are always on. */
+  features?: Partial<VenueFeatures>;
+  /** Membership plans, when memberships are on. */
+  plans?: Plan[];
   /** The organisation that runs this venue. Missing on venues created before organisations, until migrated. */
   orgId?: string;
   ownerId: string;
@@ -150,7 +156,8 @@ export interface PriceLine { fromMin: number; toMin: number; rate: number; rule:
 export interface Booking {
   id: string;
   code: string;
-  kind: 'booking' | 'block';
+  /** A class is a court booking with spots that people take one by one. */
+  kind: 'booking' | 'block' | 'class';
   courtId: string;
   date: string;
   startMin: number;
@@ -170,6 +177,8 @@ export interface Booking {
   payments: PaymentEntry[];
   holdExpiresAt: number | null;
   seriesId: string | null;
+  /** Set on classes: the name, spots and who took them. */
+  class?: ClassInfo | null;
   /** A league match played in this slot (the team lent its booking to the league). */
   fixture?: { competitionId: string; matchId: string; label: string } | null;
   note: string;

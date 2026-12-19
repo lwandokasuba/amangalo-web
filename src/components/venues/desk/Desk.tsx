@@ -3,7 +3,8 @@
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Ban, Check, ExternalLink, Repeat, Trophy, X } from 'lucide-react';
+import { Ban, Check, Dumbbell, ExternalLink, Repeat, Trophy, X } from 'lucide-react';
+import { can } from '@/lib/access';
 import { Button, ButtonLink } from '@/components/ui/button';
 import { EmptyState, Notice, Skeleton } from '@/components/ui/notice';
 import { api, ApiError } from '@/lib/client/api';
@@ -14,6 +15,7 @@ import { formatKwacha, rateAt } from '@/lib/venues/pricing';
 import { fmtDate, fmtMinutes, fmtRange, localToUtc } from '@/lib/venues/time';
 import { hoursFor } from '@/lib/venues/availability';
 import { FREED_STATUSES, type Interval } from '@/lib/venues/types';
+import { featuresOf } from '@/lib/venues/members';
 import { DateStrip } from '../DateStrip';
 import { VenueThumb } from '../VenueHero';
 import { useVenueLive } from '../useVenueLive';
@@ -24,12 +26,16 @@ const BookingSheet = dynamic(() => import('./BookingSheet'), { ssr: false });
 const BlockSheet = dynamic(() => import('./BlockSheet'), { ssr: false });
 const SeriesSheet = dynamic(() => import('./SeriesSheet'), { ssr: false });
 const RegularsSheet = dynamic(() => import('./RegularsSheet'), { ssr: false });
+const CheckIn = dynamic(() => import('./CheckIn'), { ssr: false });
+const ClassSheet = dynamic(() => import('./ClassSheet'), { ssr: false });
+const NewClassSheet = dynamic(() => import('./NewClassSheet'), { ssr: false });
 
 type Open =
   | { kind: 'walkin'; courtId: string; start: number }
   | { kind: 'booking'; id: string }
   | { kind: 'block' }
   | { kind: 'series' }
+  | { kind: 'class' }
   | { kind: 'regulars'; seriesId: string | null }
   | null;
 
@@ -67,6 +73,7 @@ export function Desk({ venue, today, dates, welcome = false, mode }: { venue: De
   useVenueLive(venue.id, date, () => void load());
 
   const courts = venue.courts.filter((c) => c.active).sort((a, b) => a.order - b.order);
+  const features = featuresOf(venue);
   const byId = useMemo(() => new Map((data?.bookings ?? []).map((b) => [b.id, b])), [data]);
 
   if (status === 'unknown') return <Skeleton className="h-40" />;
@@ -97,6 +104,7 @@ export function Desk({ venue, today, dates, welcome = false, mode }: { venue: De
         </div>
         <div className="flex flex-wrap gap-2">
           <Button size="sm" variant="secondary" onClick={() => setOpen({ kind: 'block' })}><Ban size={16} strokeWidth={1.5} aria-hidden /> Block time</Button>
+          {features.classes && data && can(data.role, 'settings') ? <Button size="sm" variant="secondary" onClick={() => setOpen({ kind: 'class' })}><Dumbbell size={16} strokeWidth={1.5} aria-hidden /> Add class</Button> : null}
           <Button size="sm" variant="secondary" onClick={() => setOpen({ kind: 'regulars', seriesId: null })}><Repeat size={16} strokeWidth={1.5} aria-hidden /> Regulars</Button>
           <ButtonLink href={`/venues/${venue.slug}`} size="sm" variant="ghost"><ExternalLink size={16} strokeWidth={1.5} aria-hidden /> Public page</ButtonLink>
         </div>
@@ -108,6 +116,8 @@ export function Desk({ venue, today, dates, welcome = false, mode }: { venue: De
           {user.isAnonymous ? <> <Link href={`/register?next=/venues/${venue.slug}/desk`} className="underline underline-offset-4">Add your account</Link> to keep it and list it publicly.</> : null}
         </Notice>
       ) : null}
+
+      {mode === 'today' && features.checkIn ? <CheckIn venueId={venue.id} /> : null}
 
       {mode === 'today' && data?.requests.length ? (
         <section aria-label="Requests" className="rounded-md border border-accent/50">
@@ -188,7 +198,9 @@ export function Desk({ venue, today, dates, welcome = false, mode }: { venue: De
       {open?.kind === 'walkin' && data ? (
         <WalkInSheet venue={venue} date={date} courtId={open.courtId} start={open.start} intervals={liveIntervals(data.day.busy[open.courtId], now)} onClose={() => setOpen(null)} onDone={done} />
       ) : null}
-      {open?.kind === 'booking' && selected ? (
+      {open?.kind === 'booking' && selected?.kind === 'class' ? (
+        <ClassSheet venue={venue} booking={selected} role={data!.role} onClose={() => setOpen(null)} onChanged={() => void load()} onDone={done} />
+      ) : open?.kind === 'booking' && selected ? (
         <BookingSheet venue={venue} booking={selected} role={data!.role} dayBookings={data?.bookings ?? []} onClose={() => setOpen(null)} onDone={done}
           onOpenSeries={(seriesId) => setOpen({ kind: 'regulars', seriesId })} />
       ) : null}
@@ -196,6 +208,7 @@ export function Desk({ venue, today, dates, welcome = false, mode }: { venue: De
         <RegularsSheet venue={venue} seriesId={open.seriesId} onClose={() => setOpen(null)} onChanged={() => void load()} onNew={() => setOpen({ kind: 'series' })}
           onOpenSession={(d, id) => { setDate(d); setOpen({ kind: 'booking', id }); }} />
       ) : null}
+      {open?.kind === 'class' ? <NewClassSheet venue={venue} date={date} onClose={() => setOpen(null)} onDone={done} /> : null}
       {open?.kind === 'block' ? <BlockSheet venue={venue} date={date} onClose={() => setOpen(null)} onDone={done} /> : null}
       {open?.kind === 'series' ? <SeriesSheet venue={venue} date={date} onClose={() => setOpen(null)} onDone={done} /> : null}
     </div>
@@ -304,7 +317,7 @@ function Timeline({ venue, date, courtId, intervals, bookings, now, onFree, onBo
           className={cn(
             'flex w-full flex-col items-start justify-center rounded border px-3 py-1.5 text-left text-sm',
             // Same key as the venue pitch: booked is solid, free is dashed, waiting on a deposit is hatched.
-            hit.k === 'booking' && (b?.status === 'awaiting_payment'
+            b?.kind === 'class' ? 'border-accent/60 bg-accent-soft' : hit.k === 'booking' && (b?.status === 'awaiting_payment'
               ? 'border-border-strong bg-[repeating-linear-gradient(135deg,var(--surface)_0_6px,var(--hover)_6px_12px)]'
               : 'border-border-strong bg-surface'),
             hit.k === 'hold' && 'border-dashed border-accent/70 bg-[repeating-linear-gradient(135deg,transparent_0_6px,var(--accent-soft)_6px_12px)]',
@@ -318,7 +331,7 @@ function Timeline({ venue, date, courtId, intervals, bookings, now, onFree, onBo
           </span>
           <span className="flex w-full items-center gap-1.5 truncate font-medium">
             {b?.seriesId ? <Repeat size={12} strokeWidth={2} aria-label="Regular booking" className="shrink-0 text-fg-3" /> : null}
-            <span className="truncate">{hit.k === 'fixture' ? hit.label : b ? b.customerName : hit.label ?? 'Booked'}</span>
+            <span className="truncate">{hit.k === 'fixture' ? hit.label : b?.class ? `${b.class.name} · ${b.class.attendees.length}/${b.class.spots}` : b ? b.customerName : hit.label ?? 'Booked'}</span>
           </span>
           {b?.fixture ? <span className="flex w-full items-center gap-1 truncate text-xs text-accent-text"><Trophy size={12} aria-hidden className="shrink-0" /> {b.fixture.label}</span> : null}
           {b && b.kind === 'booking' ? (

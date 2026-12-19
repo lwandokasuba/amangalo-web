@@ -10,18 +10,19 @@ import { myVenues } from './venueService';
 /** What the shell needs to draw a person's spaces: one cheap read per signal. */
 export async function getSpaceSignals(caller: Caller): Promise<ServerSignals> {
   const comps = adminDb.collection(COLLECTIONS.competitions);
-  const [owned, admin, spot, booking, venues] = await Promise.all([
+  const [owned, admin, spot, booking, member, venues] = await Promise.all([
     comps.where('ownerId', '==', caller.uid).limit(50).get(),
     comps.where('adminIds', 'array-contains', caller.uid).limit(50).get(),
     adminDb.collectionGroup('participants').where('userId', '==', caller.uid).limit(1).get(),
     adminDb.collectionGroup('bookings').where('customerUid', '==', caller.uid).limit(1).get(),
+    adminDb.collectionGroup('members').where('uid', '==', caller.uid).limit(1).get(),
     myVenues(caller),
   ]);
   const run = new Map([...owned.docs, ...admin.docs].map((d) => [d.id, d.data() as Competition]));
   const toCheck = [...run.values()].reduce((n, c) => n + (c.attentionCount ?? 0), 0);
   return {
     organises: run.size > 0,
-    plays: !spot.empty || !booking.empty,
+    plays: !spot.empty || !booking.empty || !member.empty,
     venues: venues.map(({ id, slug, name, role }) => ({ id, slug, name, role })),
     toCheck,
   };
