@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { ButtonLink } from '@/components/ui/button';
+import { PendingPayments } from '@/components/momo/PendingPayments';
 import { EmptyState, Notice, SectionTitle, Skeleton } from '@/components/ui/notice';
 import { BookingRows, splitBookings, type MyBooking } from '@/components/venues/MyBookings';
 import { useApi } from '@/lib/client/useApi';
@@ -36,6 +37,7 @@ export function PlayingHome() {
     <div className="space-y-8">
       {header}
       {error ? <Notice tone="error">{error}</Notice> : null}
+      <PendingPayments />
       {anonymous && !nothing ? (
         <Notice tone="accent" title="You’re a guest on this phone" action={<ButtonLink href="/register?next=/dashboard" size="sm">Save</ButtonLink>}>
           Add Google or an email to keep your matches if you change phones.

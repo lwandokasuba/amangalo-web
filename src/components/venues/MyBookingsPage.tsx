@@ -1,6 +1,7 @@
 'use client';
 
 import { ButtonLink } from '@/components/ui/button';
+import { PendingPayments } from '@/components/momo/PendingPayments';
 import { EmptyState, Notice, SectionTitle, Skeleton } from '@/components/ui/notice';
 import { useApi } from '@/lib/client/useApi';
 import { BookingRows, splitBookings, type MyBooking } from './MyBookings';
@@ -19,6 +20,7 @@ export function MyBookingsPage() {
     <div className="space-y-8">
       {header}
       {error ? <Notice tone="error">{error}</Notice> : null}
+      <PendingPayments />
       {upcoming.length ? <section><SectionTitle>Coming up</SectionTitle><BookingRows items={upcoming} /></section> : null}
       {past.length ? <section><SectionTitle>Earlier</SectionTitle><BookingRows items={past.slice(0, 20)} /></section> : null}
       {!upcoming.length && !past.length && !error ? (

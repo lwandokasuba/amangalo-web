@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { type SpacesInfo, addableSpaces, currentSpace, isActive, navFor, PLAYING_NAV, spaceHome, spaceOfPath, spacesFor, venueNav, venueSlugOf, type SpaceVenue } from '@/lib/spaces';
 import { outcome, splitMatches, type MyMatch } from '@/lib/myMatches';
+import { afterPoll, PIN_WINDOW_MS, resumable, secondsLeft } from '@/lib/momo';
 
 const venue = (role: SpaceVenue['role'], slug = 'arena-x1'): SpaceVenue => ({ id: slug, slug, name: slug, role });
 const none = { organises: false, plays: false, follows: false, venues: [] as SpaceVenue[] };
@@ -112,5 +113,27 @@ describe('my matches', () => {
     expect(outcome(match({ side: 'away', homeScore: 2, awayScore: 1 }))).toBe('lost');
     expect(outcome(match({ homeScore: 1, awayScore: 1 }))).toBe('drew');
     expect(outcome(match({}))).toBeNull();
+  });
+});
+
+describe('MoMo states', () => {
+  const waiting = { kind: 'waiting' as const, paymentId: 'p', startedAt: 0 };
+  it('moves to paid or failed on the provider’s answer', () => {
+    expect(afterPoll(waiting, 'successful', 1)).toEqual({ kind: 'paid' });
+    expect(afterPoll(waiting, 'failed', 1)).toEqual({ kind: 'failed' });
+  });
+  it('expires after the PIN window, and a late PIN still lands', () => {
+    const expired = afterPoll(waiting, 'pending', PIN_WINDOW_MS + 1);
+    expect(expired).toEqual({ kind: 'expired', paymentId: 'p' });
+    expect(afterPoll(expired, 'successful', PIN_WINDOW_MS + 5)).toEqual({ kind: 'paid' });
+  });
+  it('keeps waiting without an answer, and ignores polls once settled', () => {
+    expect(afterPoll(waiting, null, 1000)).toBe(waiting);
+    expect(afterPoll({ kind: 'paid' }, 'failed', 1)).toEqual({ kind: 'paid' });
+  });
+  it('counts down and forgets stale payments', () => {
+    expect(secondsLeft(waiting, 60_000)).toBe(60);
+    expect(resumable({ paymentId: 'p', startedAt: 0, amount: 1, what: 'x', href: '/' }, 60_000)).toBe(true);
+    expect(resumable({ paymentId: 'p', startedAt: 0, amount: 1, what: 'x', href: '/' }, 16 * 60_000)).toBe(false);
   });
 });
