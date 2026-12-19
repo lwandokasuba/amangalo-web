@@ -1241,17 +1241,22 @@ export async function disconnectPayments(caller: Caller, venueId: string) {
   await touchVenue(venueId);
 }
 
-/** The keys a venue collects with: its organisation's account, or (older venues) its own. */
-export async function venueCreds(venueId: string) {
+/**
+ * The keys a venue collects with: its organisation's account, or (older venues) its own. A payment passes the
+ * account it was started on, so switching accounts mid-payment still checks it with the right keys:
+ * an id is an organisation account, null the venue's own keys, undefined (payments from before) whatever is current.
+ */
+export async function venueCreds(venueId: string, account?: string | null) {
   const v = await loadVenue(venueId);
-  const snap = v.orgId && v.paymentAccountId
-    ? await paymentAccountsRef(v.orgId).doc(v.paymentAccountId).get()
+  const accountId = account === undefined ? (v.orgId ? v.paymentAccountId ?? null : null) : account;
+  const snap = v.orgId && accountId
+    ? await paymentAccountsRef(v.orgId).doc(accountId).get()
     : await adminDb.collection(VENUE_COLLECTIONS.venueSecrets).doc(venueId).get();
   if (!snap.exists) throw badRequest('This venue has not connected mobile-money payments.');
   const data = snap.data() as SecretDoc;
   const provider = providerFor(data.provider);
   if (!provider) throw badRequest('This venue’s payment provider is not available.');
-  return { provider, creds: decryptCreds(data.creds) };
+  return { provider, creds: decryptCreds(data.creds), accountId };
 }
 
 /**
@@ -1296,11 +1301,11 @@ export type PaymentTarget = { bookingId: string } | { memberId: string };
 
 /** Writes the payment record and sends the PIN prompt to the payer's phone. Returns the payment id to poll. */
 export async function startCollection(venue: Venue, req: { target: PaymentTarget; amount: number; phone: string; network: Network; description: string; origin: string; requestedBy: string | null }) {
-  const { provider, creds } = await venueCreds(venue.id);
+  const { provider, creds, accountId } = await venueCreds(venue.id);
   const paymentId = randomUUID();
   const now = Date.now();
   await paymentsRef(venue.id).doc(paymentId).set({
-    ...req.target, amount: req.amount, phone: req.phone, network: req.network, provider: provider.id, providerRef: null, status: 'pending',
+    ...req.target, amount: req.amount, phone: req.phone, network: req.network, provider: provider.id, providerRef: null, status: 'pending', accountId,
     createdAt: now, settledAt: null, requestedBy: req.requestedBy,
   });
   await adminDb.collection('paymentRefs').doc(paymentId).set({ venueId: venue.id, createdAt: now });
@@ -1341,9 +1346,22 @@ export async function settlePayment(venueId: string, paymentId: string, status: 
       const mSnap = await tx.get(mRef);
       tx.update(ref, { status, settledAt: Date.now() });
       changed = true;
-      const plan = mSnap.exists ? planOf(venue, (mSnap.data() as Member).planId) : null;
-      if (status !== 'successful' || !plan) return;
-      const m = applyMemberPayment({ ...(mSnap.data() as Member), id: mSnap.id }, plan, todayIn(venue.timezone), momo, Date.now());
+      if (status !== 'successful') return;
+      if (!mSnap.exists) {
+        // Removed while the PIN prompt was open: the money arrived, so keep it findable for a refund.
+        tx.update(ref, { needsReview: 'member removed' });
+        console.error('membership payment for a removed member', { venueId, paymentId });
+        return;
+      }
+      const member = { ...(mSnap.data() as Member), id: mSnap.id };
+      const plan = planOf(venue, member.planId);
+      if (!plan) {
+        // Plan removed meanwhile: record the money (Money tab shows it) without moving their cover.
+        tx.update(mRef, { payments: [...member.payments, momo].slice(-60), updatedAt: Date.now() });
+        tx.update(ref, { needsReview: 'plan removed' });
+        return;
+      }
+      const m = applyMemberPayment(member, plan, todayIn(venue.timezone), momo, Date.now());
       tx.update(mRef, { payments: m.payments, paidUntil: m.paidUntil, updatedAt: m.updatedAt });
       return;
     }
@@ -1354,6 +1372,7 @@ export async function settlePayment(venueId: string, paymentId: string, status: 
     changed = true;
     if (status !== 'successful') return;
     applyPayment(b, venue, momo);
+    b.updatedAt = momo.at;
     if (ACTIVE_STATUSES.includes(b.status)) day.busy[b.courtId] = upsert(day.busy[b.courtId], intervalFor(b));
     writeDay(tx, venueId, day);
     tx.set(bookingsRef(venueId).doc(b.id), bookingDoc(b), { merge: true });
@@ -1366,9 +1385,9 @@ export async function settlePayment(venueId: string, paymentId: string, status: 
 export async function paymentStatus(venueId: string, paymentId: string) {
   const snap = await paymentsRef(venueId).doc(paymentId).get();
   if (!snap.exists) throw notFound('Payment not found.');
-  const p = snap.data() as { status: 'pending' | 'successful' | 'failed'; providerRef: string | null; createdAt: number };
+  const p = snap.data() as { status: 'pending' | 'successful' | 'failed'; providerRef: string | null; createdAt: number; accountId?: string | null };
   if (p.status !== 'pending') return { status: p.status };
-  const { provider, creds } = await venueCreds(venueId);
+  const { provider, creds } = await venueCreds(venueId, p.accountId);
   const status = await provider.checkStatus(creds, paymentId, p.providerRef).catch(() => 'pending' as const);
   return settlePayment(venueId, paymentId, status);
 }
@@ -1381,7 +1400,8 @@ export async function handleWebhook(providerId: string, venueHint: string | null
   const refSnap = await adminDb.collection('paymentRefs').doc(event.reference).get();
   const venueId = (refSnap.data()?.venueId as string | undefined) ?? venueHint;
   if (!venueId) throw notFound('Unknown payment.');
-  const { creds } = await venueCreds(venueId);
+  const payment = await paymentsRef(venueId).doc(event.reference).get();
+  const { creds } = await venueCreds(venueId, payment.data()?.accountId as string | null | undefined);
   if (!provider.verifyWebhook(creds, rawBody, headers)) throw forbidden('Bad signature.');
   // The provider's own status API is the source of truth.
   const status = provider.id === 'fake' ? event.status : await provider.checkStatus(creds, event.reference, event.providerRef);

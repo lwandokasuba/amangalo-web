@@ -42,8 +42,10 @@ export function received(
 ): Received[] {
   const inRange = (p: PaymentEntry) => live(p) && p.at >= from && p.at < to;
   const out: Received[] = [
-    ...bookings.filter((b) => b.kind === 'booking').flatMap((b) => b.payments.filter(inRange).map((p): Received => ({
-      id: `${b.id}:${p.id}`, at: p.at, amount: p.amount, method: p.method, byName: p.byName, what: `${names.court(b.courtId)} · ${b.customerName}`, kind: 'booking',
+    ...bookings.filter((b) => b.kind !== 'block').flatMap((b) => b.payments.filter(inRange).map((p): Received => ({
+      id: `${b.id}:${p.id}`, at: p.at, amount: p.amount, method: p.method, byName: p.byName,
+      // A class spot's payment carries "Class · Person" as its ref.
+      what: b.kind === 'class' ? p.ref : `${names.court(b.courtId)} · ${b.customerName}`, kind: 'booking',
     }))),
     ...members.flatMap((m) => m.payments.filter(inRange).map((p): Received => ({
       id: `${m.id}:${p.id}`, at: p.at, amount: p.amount, method: p.method, byName: p.byName, what: `${names.plan(m.planId)} · ${m.name}`, kind: 'member',

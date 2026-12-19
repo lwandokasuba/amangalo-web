@@ -3,6 +3,7 @@ import { can, type Role } from './roles';
 
 interface MoneyFields {
   kind: Booking['kind'];
+  class?: Pick<NonNullable<Booking['class']>, 'attendees'> | null;
   status: BookingStatus;
   price: number;
   paid: number;
@@ -25,13 +26,16 @@ export type DeskSummary =
 /** Bookings the venue is owed for: accepted, whether played yet or not. */
 export const DUE_STATUSES: BookingStatus[] = ['awaiting_payment', 'confirmed', 'completed', 'no_show'];
 
+/** What a booking brings in: its price, or for a class what each person on it pays. */
+const dueFor = (b: MoneyFields) => (b.kind === 'class' ? (b.class?.attendees ?? []).reduce((a, x) => a + x.price, 0) : b.price);
+
 /** The desk's money strip: totals for managers and owners, only their own cash for front desk staff. */
 export function deskSummary(bookings: MoneyFields[], role: Role, uid: string): DeskSummary {
   if (can(role, 'money')) {
-    const real = bookings.filter((b) => b.kind === 'booking');
+    const real = bookings.filter((b) => b.kind !== 'block');
     return {
       kind: 'money',
-      expected: real.filter((b) => DUE_STATUSES.includes(b.status)).reduce((a, b) => a + b.price, 0),
+      expected: real.filter((b) => DUE_STATUSES.includes(b.status)).reduce((a, b) => a + dueFor(b), 0),
       collected: real.reduce((a, b) => a + b.paid, 0),
     };
   }

@@ -189,6 +189,7 @@ export async function signOut(): Promise<void> {
   const auth = await firebaseAuth();
   await auth.signOut();
   store.remove(KEYS.session);
+  store.removePrefix(KEYS.members);
   current = null;
   refreshState();
 }

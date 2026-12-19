@@ -11,6 +11,8 @@ import { formatKwacha } from '@/lib/venues/pricing';
 import { useSave } from './useSave';
 
 const digits = (s: string) => Number(s.replace(/\D/g, '')) || 0;
+/** Made here, not on save, so saving twice keeps the id that members already point at. */
+const newPlanId = () => `m${crypto.randomUUID().slice(0, 8)}`;
 
 /** Switches on classes, memberships and check-in, and edits membership plans (two perks each). */
 export function FeaturesTab({ venue }: { venue: Venue }) {
@@ -34,7 +36,7 @@ export function FeaturesTab({ venue }: { venue: Venue }) {
         <section className="space-y-3">
           <h2 className="section-title">Plans</h2>
           {plans.map((p, i) => (
-            <div key={p.id || i} className="space-y-3 rounded-md border border-border p-3">
+            <div key={p.id} className="space-y-3 rounded-md border border-border p-3">
               <div className="grid grid-cols-2 gap-2">
                 <Field label="Name" htmlFor={`mn-${i}`}><Input id={`mn-${i}`} value={p.name} onChange={(e) => set(i, { name: e.target.value })} maxLength={40} /></Field>
                 <Field label="Price (K)" htmlFor={`mp-${i}`}><Input id={`mp-${i}`} inputMode="numeric" value={String(p.price)} onChange={(e) => set(i, { price: digits(e.target.value) })} /></Field>
@@ -53,14 +55,14 @@ export function FeaturesTab({ venue }: { venue: Venue }) {
               <Button variant="ghost" size="sm" onClick={() => setPlans((ps) => ps.filter((_, j) => j !== i))}><Trash2 size={14} aria-hidden /> Remove</Button>
             </div>
           ))}
-          <Button variant="secondary" onClick={() => setPlans((ps) => [...ps, { id: '', name: 'Monthly', price: 300, period: 'month', perks: { memberRatePct: 20, noDeposit: true }, active: true }])}>
+          <Button variant="secondary" onClick={() => setPlans((ps) => [...ps, { id: newPlanId(), name: 'Monthly', price: 300, period: 'month', perks: { memberRatePct: 20, noDeposit: true }, active: true }])}>
             <Plus size={16} aria-hidden /> Add a plan
           </Button>
         </section>
       ) : null}
 
       {msg ? <Notice tone={msg.tone}>{msg.text}</Notice> : null}
-      <Button loading={busy} onClick={() => save({ features, plans: plans.map((p) => ({ ...p, id: p.id || undefined })) })}>Save</Button>
+      <Button loading={busy} onClick={() => save({ features, plans })}>Save</Button>
     </div>
   );
 }

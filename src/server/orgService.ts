@@ -92,15 +92,16 @@ export async function forgetVenue(orgId: string, venueId: string) {
   ]);
   const batch = adminDb.batch();
   for (const m of members.docs) batch.update(m.ref, { [`venueRoles.${venueId}`]: FieldValue.delete() });
-  if (left.empty && org.data()?.solo) {
+  const drop = left.empty && org.data()?.solo;
+  if (drop) {
     const all = await membersRef(orgId).get();
-    for (const m of all.docs) {
-      batch.delete(m.ref);
-      batch.set(userAccessRef(m.id), { orgIds: FieldValue.arrayRemove(orgId) }, { merge: true });
-    }
-    batch.delete(orgRef(orgId));
+    for (const m of all.docs) batch.set(userAccessRef(m.id), { orgIds: FieldValue.arrayRemove(orgId) }, { merge: true });
+    // Without this the owner's next venue would join the organisation deleted below.
+    batch.set(userAccessRef(org.data()!.ownerId as string), { ownedOrgId: FieldValue.delete() }, { merge: true });
   }
   await batch.commit();
+  // Takes the team and the payment accounts (encrypted MoMo keys) with it; Firestore keeps subcollections otherwise.
+  if (drop) await adminDb.recursiveDelete(orgRef(orgId));
 }
 
 const MIGRATION_DONE = () => adminDb.collection('meta').doc('orgMigration');
@@ -159,6 +160,9 @@ async function migrateVenue(id: string): Promise<void> {
       tx.create(account, { ...secret.data(), label: `${v.name} MoMo`, createdAt: now, createdBy: null });
       tx.delete(secretRef);
       patch.paymentAccountId = account.id;
+    } else if (secret) {
+      // Says connected but has no keys (a disconnect that half-failed): it can't collect, so say so.
+      Object.assign(patch, { paymentsConnected: false, paymentProvider: null });
     }
     tx.update(snap.ref, patch);
   });

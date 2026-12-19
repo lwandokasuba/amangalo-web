@@ -98,6 +98,10 @@ describe('desk money by role', () => {
     expect(deskSummary(list, 'owner', 'o')).toEqual({ kind: 'money', expected: 500, collected: 450 });
     expect(deskSummary(list, 'staff', 'grace')).toEqual({ kind: 'cash', cashTaken: 300 });
   });
+  it('counts a class by what each person on it pays', () => {
+    const spin = { kind: 'class' as const, status: 'confirmed' as BookingStatus, price: 0, paid: 50, payments: [pay('grace', 50)], class: { attendees: [{ price: 50 }, { price: 40 }] as never } };
+    expect(deskSummary([spin], 'manager', 'm')).toEqual({ kind: 'money', expected: 90, collected: 50 });
+  });
 });
 
 describe('org migration', () => {

@@ -17,13 +17,15 @@ describe('received', () => {
   it('counts live payments in range from bookings and members, newest first', () => {
     const rows = received(
       [booking({ payments: [pay({ at: 100 }), pay({ id: 'p2', at: 300, voided: true }), pay({ id: 'p3', at: 999 })] }),
-        booking({ id: 'b2', kind: 'block', payments: [pay({ at: 150 })] })],
+        booking({ id: 'b2', kind: 'block', payments: [pay({ at: 150 })] }),
+        booking({ id: 'c1', kind: 'class', payments: [pay({ at: 120, ref: 'Spin · Ana' })] })],
       [{ id: 'm1', name: 'Thabo', planId: 'g', payments: [pay({ at: 200, amount: 80, method: 'mtn' })] }],
       0, 500, names,
     );
-    expect(rows.map((r) => r.id)).toEqual(['m1:p1', 'b1:p1']);
+    expect(rows.map((r) => r.id)).toEqual(['m1:p1', 'c1:p1', 'b1:p1']);
+    expect(rows[1].what).toBe('Spin · Ana');
     expect(rows[0].what).toBe('Gold · Thabo');
-    expect(rows[1].what).toBe('Court 1 · Mwila');
+    expect(rows[2].what).toBe('Court 1 · Mwila');
   });
 });
 

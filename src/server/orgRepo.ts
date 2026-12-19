@@ -2,8 +2,11 @@ import 'server-only';
 import type { DocumentSnapshot } from 'firebase-admin/firestore';
 import { adminDb } from './firebaseAdmin';
 
-/** Organisations, their members and each user's organisations. All server-only (see firestore.rules). */
-const ORG_COLLECTIONS = { orgs: 'orgs', members: 'members', userAccess: 'userAccess', paymentAccounts: 'paymentAccounts' } as const;
+/**
+ * Organisations, their members and each user's organisations. All server-only (see firestore.rules).
+ * Members live in `team`, not `members`, so collection-group queries on venue members never match them.
+ */
+const ORG_COLLECTIONS = { orgs: 'orgs', members: 'team', userAccess: 'userAccess', paymentAccounts: 'paymentAccounts' } as const;
 
 export const orgRef = (id: string) => adminDb.collection(ORG_COLLECTIONS.orgs).doc(id);
 export const membersRef = (orgId: string) => orgRef(orgId).collection(ORG_COLLECTIONS.members);

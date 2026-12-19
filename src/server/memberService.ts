@@ -6,7 +6,7 @@ import type {
 } from '@/lib/schemas';
 import {
   addDays, applyMemberPayment, featuresOf, isActiveMember, memberPrice, memberStatus, normalizePhone, spotsLeft, todayIn,
-  type Attendee, type Booking, type Member, type MemberView, type Venue,
+  type Attendee, type Booking, type Member, type MemberView, type PaymentEntry, type Venue,
 } from '@/lib/venues';
 import type { Caller } from './auth';
 import { adminDb } from './firebaseAdmin';
@@ -306,10 +306,16 @@ export async function attendeeAction(caller: Caller, venueId: string, bookingId:
     const a = b.class.attendees.find((x) => x.id === attendeeId);
     if (!a) throw notFound('Not on this class.');
     if (input.action === 'remove' && a.paid && !can(role, 'money')) throw forbidden('A manager needs to remove someone who has paid.');
+    const now = Date.now();
     const attendees = input.action === 'remove'
       ? b.class.attendees.filter((x) => x.id !== attendeeId)
-      : b.class.attendees.map((x) => (x.id !== attendeeId ? x : input.action === 'check_in' ? { ...x, checkedInAt: x.checkedInAt ?? Date.now() } : { ...x, paid: true }));
-    tx.update(ref, { 'class.attendees': attendees, updatedAt: Date.now() });
+      : b.class.attendees.map((x) => (x.id !== attendeeId ? x : input.action === 'check_in' ? { ...x, checkedInAt: x.checkedInAt ?? now } : { ...x, paid: true }));
+    // The desk marks a spot paid when it takes the money in person, so it counts as cash in the desk and Money totals.
+    const takes = input.action === 'paid' && !a.paid && a.price > 0;
+    const payments = takes
+      ? [...b.payments, { id: randomSuffix(8), at: now, by: caller.uid, byName: actorName(caller, v), amount: a.price, method: 'cash', ref: `${b.class.name} · ${a.name}` } satisfies PaymentEntry]
+      : b.payments;
+    tx.update(ref, { 'class.attendees': attendees, ...(takes ? { payments, paid: payments.filter((p) => !p.voided).reduce((t, p) => t + p.amount, 0) } : {}), updatedAt: now });
   });
   await touchVenue(venueId);
 }

@@ -1,4 +1,5 @@
 import 'server-only';
+import type { QuerySnapshot } from 'firebase-admin/firestore';
 import { addDays, byMethod, localToUtc, owed, received, todayIn, type Booking, type Member } from '@/lib/venues';
 import type { Caller } from './auth';
 import { loadVenue, requireCap } from './venueService';
@@ -16,19 +17,21 @@ export async function getMoney(caller: Caller, venueId: string, range: MoneyRang
   await requireCap(v, caller, 'money');
   const today = todayIn(v.timezone);
   const from = addDays(today, 1 - DAYS[range]);
-  // Owed looks back a month whatever the range: an unpaid booking from last week still matters today.
-  const since = addDays(today, -30);
-  const [bookingsSnap, membersSnap] = await Promise.all([
-    bookingsRef(venueId).where('date', '>=', since < from ? since : from).where('date', '<=', addDays(today, 30)).limit(3000).get(),
-    v.features?.memberships ? membersRef(venueId).limit(2000).get() : Promise.resolve(null),
-  ]);
-  const bookings = bookingsSnap.docs.map((d) => ({ ...(d.data() as Booking), id: d.id }));
-  const members = membersSnap ? membersSnap.docs.map((d) => ({ ...(d.data() as Member), id: d.id })) : [];
   const fromMs = localToUtc(from, 0, v.timezone);
   const toMs = localToUtc(addDays(today, 1), 0, v.timezone);
+  const asBookings = (q: QuerySnapshot) => q.docs.map((d) => ({ ...(d.data() as Booking), id: d.id }));
+  // Received goes by when the money came in, whatever day was played: taking a payment touches updatedAt.
+  // Owed looks back a month whatever the range: an unpaid booking from last week still matters today.
+  // Members load even with memberships switched off, so money already taken still shows.
+  const [touched, played, membersSnap] = await Promise.all([
+    bookingsRef(venueId).where('updatedAt', '>=', fromMs).limit(3000).get(),
+    bookingsRef(venueId).where('date', '>=', addDays(today, -30)).where('date', '<=', today).limit(3000).get(),
+    membersRef(venueId).where('updatedAt', '>=', fromMs).limit(2000).get(),
+  ]);
+  const members = membersSnap.docs.map((d) => ({ ...(d.data() as Member), id: d.id }));
   const court = (id: string) => v.courts.find((c) => c.id === id)?.name ?? 'Court';
   const plan = (id: string) => v.plans?.find((p) => p.id === id)?.name ?? 'Plan';
-  const items = received(bookings, members, fromMs, toMs, { court, plan });
+  const items = received(asBookings(touched), members, fromMs, toMs, { court, plan });
   return {
     range,
     today,
@@ -36,7 +39,7 @@ export async function getMoney(caller: Caller, venueId: string, range: MoneyRang
     received: items.slice(0, 300),
     total: items.reduce((a, r) => a + r.amount, 0),
     byMethod: byMethod(items),
-    owed: owed(bookings, today),
+    owed: owed(asBookings(played), today),
     momo: { connected: v.paymentsConnected, provider: v.paymentProvider },
   };
 }
