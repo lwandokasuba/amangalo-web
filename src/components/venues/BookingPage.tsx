@@ -4,7 +4,7 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeftRight, CalendarClock, CalendarPlus, Share2 } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { Button, buttonClass } from '@/components/ui/button';
 import { Field, Input } from '@/components/ui/field';
 import { Notice, Skeleton } from '@/components/ui/notice';
 import { Pill } from '@/components/ui/status';
@@ -107,7 +107,10 @@ function BookingView({ data, token, origin, reload }: { data: Data; token: strin
       {b.status === 'pending' ? (
         <Notice tone="accent" title="Request sent">
           {venue.name} will confirm soon. We’re holding the slot until {b.holdExpiresAt ? new Date(b.holdExpiresAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'they reply'}.
-          {venue.whatsapp ? <> <a className="underline underline-offset-4" href={waLink(venue.whatsapp, requestText(v, b, link))} target="_blank" rel="noopener noreferrer">Message them on WhatsApp</a> to speed it up.</> : null}
+          {venue.whatsapp ? (
+            // The venue gets no alert unless its desk is open, so this message is how they find out.
+            <a className={buttonClass('primary', 'lg', 'mt-3 w-full')} href={waLink(venue.whatsapp, requestText(v, b, link))} onClick={() => track('request_whatsapp')} target="_blank" rel="noopener noreferrer">Tell the venue on WhatsApp</a>
+          ) : null}
         </Notice>
       ) : null}
 

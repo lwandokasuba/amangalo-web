@@ -11,7 +11,7 @@ import type {
   moveBookingSchema, recordPaymentSchema, seriesActionSchema, seriesSchema, updateVenueSchema,
 } from '@/lib/schemas';
 import {
-  ACTIVE_STATUSES, addDays, applyMemberPayment, applyPayment, paidOf, withHistory, depositFor, memberPrice, expandWeekly, findConflict, localToUtc, normalizePhone, placeFixtures, priceBooking,
+  ACTIVE_STATUSES, addDays, applyMemberPayment, applyPayment, paidOf, withHistory, depositFor, holdIsLive, memberPrice, expandWeekly, findConflict, localToUtc, normalizePhone, placeFixtures, priceBooking,
   removeRef, sameWeekOn, scheduleDates, SlotError, todayIn, upsert, validateSlot, VENUE_LIMITS, weekday,
   type Booking, type BookingStatus, type DayDoc, type FixtureInput, type Interval, type PaymentEntry, type Series,
   type Member, type SwapOffer, type TeamSlot, type Venue,
@@ -112,7 +112,8 @@ export async function createVenue(caller: Caller, input: z.output<typeof createV
           slug, code, name: input.name, area: input.area, city: input.city, address: '', description: '',
           sports: input.sports, phone: input.phone, whatsapp: input.phone, timezone: 'Africa/Lusaka', slotMinutes: 60,
           hours: input.hours ?? defaultHours(), closures: [], courts, priceRules: [],
-          bookingMode: 'request', holdMinutes: 60, advanceDays: 30, cancelCutoffHours: 6, deposit: null, payTo: input.phone,
+          bookingMode: 'request', holdMinutes: 60, advanceDays: 30, cancelCutoffHours: 6,
+          deposit: input.deposit, payTo: input.phone,
           paymentsConnected: false, paymentProvider: null,
           orgId, ownerId: caller.uid, ownerName, ownerIsAnonymous: caller.isAnonymous,
           visibility: 'public', status: 'active', createdAt: now, updatedAt: now,
@@ -254,8 +255,9 @@ export async function createBooking(caller: Caller, venueId: string, input: z.ou
       return { booking: { ...existing, id }, token: null as string | null, created: false };
     }
     if (!staff && !opts.internal) {
-      const open = await tx.get(bookingsRef(venueId).where('customerUid', '==', caller.uid).where('status', 'in', ['pending', 'awaiting_payment']).limit(5));
-      if (open.size >= VENUE_LIMITS.openRequestsPerSession) throw badRequest('You already have open requests here. Wait for the venue to reply.');
+      const open = await tx.get(bookingsRef(venueId).where('customerUid', '==', caller.uid).where('status', 'in', ['pending', 'awaiting_payment']).limit(50));
+      // A hold that ran out no longer counts, even before the cron marks it expired.
+      if (open.docs.filter((d) => holdIsLive(d.data() as Booking, now)).length >= VENUE_LIMITS.openRequestsPerSession) throw badRequest('You already have open requests here. Wait for the venue to reply.');
     }
     const day = await readDay(tx, venueId, input.date);
     const clash = findConflict(day.busy[input.courtId], { s: input.startMin, e: input.endMin }, now);
@@ -1059,7 +1061,7 @@ export async function getDesk(caller: Caller, venueId: string, date: string) {
   const list = bookings.docs.map(view);
   const open = requests.docs
     .map(view)
-    .filter((b) => (b.holdExpiresAt ?? Infinity) > now)
+    .filter((b) => holdIsLive(b, now))
     .sort((a, b) => a.startAt - b.startAt);
   return {
     role,
@@ -1411,7 +1413,7 @@ export async function venueCron() {
     for (const d of snap.docs) {
       const venueId = d.ref.parent.parent!.id;
       await mutateBooking(venueId, d.id, (b, venue) => {
-        if (!['pending', 'awaiting_payment'].includes(b.status) || (b.holdExpiresAt ?? Infinity) > now) return;
+        if (!['pending', 'awaiting_payment'].includes(b.status) || holdIsLive(b, now)) return;
         b.status = 'expired';
         b.history = withHistory(b, entry(null, venue, 'expired'));
       }).catch((err) => console.error('expire failed', err));

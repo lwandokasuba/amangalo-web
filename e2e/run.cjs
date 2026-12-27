@@ -108,7 +108,7 @@ const scheduled = (page) => ({ has: page.locator('.sr-only', { hasText: /^Schedu
     const spectator = await browser.newContext(mobile);
     const sp = await spectator.newPage();
     await sp.goto(`${BASE}/competitions/${league}`);
-    await sp.getByRole('button', { name: 'Follow' }).click();
+    await sp.getByRole('button', { name: 'Follow', exact: true }).first().click(); // a first visit also shows a Follow banner
     await sp.getByRole('button', { name: 'Following' }).waitFor();
 
     // Organizer starts live scoring on the next scheduled match.
@@ -126,7 +126,7 @@ const scheduled = (page) => ({ has: page.locator('.sr-only', { hasText: /^Schedu
     await dialog.getByRole('button', { name: 'Save result' }).click();
     await dialog.waitFor({ state: 'detached', timeout: 15000 });
 
-    await sp.goto(`${BASE}/`);
+    await sp.goto(`${BASE}/following`);
     await sp.getByRole('heading', { name: 'Following' }).waitFor();
     await sp.getByRole('link', { name: /Kabulonga Sunday/ }).first().waitFor();
     await spectator.close();
@@ -264,12 +264,13 @@ const scheduled = (page) => ({ has: page.locator('.sr-only', { hasText: /^Schedu
     await org.locator('#email').fill(`organizer${Date.now()}@example.com`);
     await org.locator('#password').fill('kabulonga123');
     await org.getByRole('button', { name: 'Save', exact: true }).click();
-    await org.waitForURL(/\/dashboard/);
+    await org.waitForURL((u) => u.pathname === '/dashboard');
+    await org.goto(`${BASE}/organise`);
     await org.getByText('Kabulonga Sunday 5-a-side').waitFor({ timeout: 15000 });
     await shot(org, '12-mobile-dashboard');
     const banner = await org.getByText('You’re a guest on this phone').count();
     if (banner) throw new Error('still a guest');
-    return 'same uid kept; competitions listed under Yours';
+    return 'same uid kept; competitions listed under Organising';
   });
 
   await step('Lite mode and light theme', async () => {
@@ -325,7 +326,10 @@ const scheduled = (page) => ({ has: page.locator('.sr-only', { hasText: /^Schedu
   });
 
   await step('Link previews: Open Graph image renders', async () => {
-    const res = await org.request.get(`${BASE}/competitions/${league}/opengraph-image`);
+    // The route group adds a suffix to the image's path, so follow the page's own tag as a link preview does.
+    const html = await (await org.request.get(`${BASE}/competitions/${league}`)).text();
+    const { pathname, search } = new URL(html.match(/og:image" content="([^"]+)"/)[1].replace(/&amp;/g, '&'));
+    const res = await org.request.get(`${BASE}${pathname}${search}`);
     const body = await res.body();
     if (res.status() !== 200 || res.headers()['content-type'] !== 'image/png') throw new Error(`${res.status()} ${res.headers()['content-type']}`);
     fs.writeFileSync(path.join(OUT, '15-og-image.png'), body);

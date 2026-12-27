@@ -268,6 +268,7 @@ const getB = async (v, id) => (await bookingsCol(v).doc(id).get()).data();
     await p.keyboard.press('Escape');
     await p.getByRole('dialog').waitFor({ state: 'detached' });
     // Open a player booking and its Move panel.
+    await p.goto(`${BASE}/venues/${v.slug}/calendar`);
     const strip = p.getByRole('tablist', { name: 'Day' });
     const dayLabel = new Date(`${D}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
     await strip.getByRole('tab', { name: new RegExp(`\\b${dayLabel}\\b`) }).first().click();
