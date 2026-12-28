@@ -4,6 +4,7 @@ import type { MyMatch } from '@/lib/myMatches';
 import type { ServerSignals } from '@/lib/spaces';
 import type { Caller } from './auth';
 import { adminDb } from './firebaseAdmin';
+import { memberDocsOf } from './memberService';
 import { COLLECTIONS, compRef, matchesRef, participantsRef } from './repo';
 import { myVenues } from './venueService';
 
@@ -15,14 +16,14 @@ export async function getSpaceSignals(caller: Caller): Promise<ServerSignals> {
     comps.where('adminIds', 'array-contains', caller.uid).limit(50).get(),
     adminDb.collectionGroup('participants').where('userId', '==', caller.uid).limit(1).get(),
     adminDb.collectionGroup('bookings').where('customerUid', '==', caller.uid).limit(1).get(),
-    adminDb.collectionGroup('members').where('uid', '==', caller.uid).limit(1).get(),
+    memberDocsOf(caller.uid, 1),
     myVenues(caller),
   ]);
   const run = new Map([...owned.docs, ...admin.docs].map((d) => [d.id, d.data() as Competition]));
   const toCheck = [...run.values()].reduce((n, c) => n + (c.attentionCount ?? 0), 0);
   return {
     organises: run.size > 0,
-    plays: !spot.empty || !booking.empty || !member.empty,
+    plays: !spot.empty || !booking.empty || member.length > 0,
     venues: venues.map(({ id, slug, name, role }) => ({ id, slug, name, role })),
     toCheck,
   };
