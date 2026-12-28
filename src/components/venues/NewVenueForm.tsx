@@ -8,15 +8,23 @@ import { Field, Input } from '@/components/ui/field';
 import { Notice } from '@/components/ui/notice';
 import { RouteForm } from '@/components/ui/route-form';
 import { SHEET_STICKY_FOOTER } from '@/components/ui/sheet';
+import { Chips } from '@/components/venues/desk/shared';
 import { api, ApiError, track } from '@/lib/client/api';
 import { cn } from '@/lib/cn';
 import { SPORT_LABEL, type Sport } from '@/lib/venues/types';
+import { refreshSpaces } from '@/lib/client/spaces';
 
 const PRESETS = {
   day: { label: '06:00–22:00 every day', hours: () => Array.from({ length: 7 }, () => ({ open: 360, close: 1320 })) },
   evenings: { label: 'Weekdays 16:00–22:00, weekends 08:00–22:00', hours: () => Array.from({ length: 7 }, (_, i) => (i < 5 ? { open: 960, close: 1320 } : { open: 480, close: 1320 })) },
   late: { label: '08:00–midnight every day', hours: () => Array.from({ length: 7 }, () => ({ open: 480, close: 1440 })) },
 } as const;
+
+const DEPOSITS: { value: number; label: string }[] = [
+  { value: 50, label: '50% of the price' },
+  { value: 30, label: '30% of the price' },
+  { value: 0, label: 'No deposit' },
+];
 
 const SPORT_CHOICES: Sport[] = ['futsal', 'football', 'basketball', 'netball', 'volleyball', 'tennis', 'padel', 'pool', 'gaming'];
 
@@ -40,6 +48,7 @@ export function NewVenueForm({ inSheet = false }: { inSheet?: boolean }) {
   const [courts, setCourts] = useState(2);
   const [rate, setRate] = useState('300');
   const [phone, setPhone] = useState('');
+  const [deposit, setDeposit] = useState(DEPOSITS[0].value);
   const [preset, setPreset] = useState<keyof typeof PRESETS>('day');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -50,6 +59,7 @@ export function NewVenueForm({ inSheet = false }: { inSheet?: boolean }) {
     e.preventDefault();
     if (name.trim().length < 2) { setError('Give your venue a name.'); return; }
     if (!sports.length) { setError('Pick at least one sport.'); return; }
+    if (deposit && phone.replace(/\D/g, '').length < 9) { setError('Add the number players send deposits to, or pick no deposit.'); return; }
     setBusy(true);
     setError(null);
     try {
@@ -57,10 +67,11 @@ export function NewVenueForm({ inSheet = false }: { inSheet?: boolean }) {
         anonymous: true,
         body: {
           name: name.trim(), area: area.trim(), city: 'Lusaka', sports, courtCount: courts, courtSport: sports[0],
-          rate: Number(rate) || 0, hours: PRESETS[preset].hours(), phone: phone.trim(),
+          rate: Number(rate) || 0, hours: PRESETS[preset].hours(), phone: phone.trim(), deposit: deposit ? { kind: 'percent', value: deposit } : null,
         },
       });
       track('venue_created', { courts, sport: sports[0] });
+      refreshSpaces();
       router.push(`/venues/${res.slug}/desk?welcome=1`);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not create the venue. Try again.');
@@ -72,7 +83,7 @@ export function NewVenueForm({ inSheet = false }: { inSheet?: boolean }) {
     <form onSubmit={submit} className={cn('space-y-5', !inSheet && 'mx-auto max-w-[560px]')}>
       {inSheet ? null : (
         <div>
-          <h1 className="text-xl font-semibold">{TITLE}</h1>
+          <h1 className="font-display text-xl font-bold tracking-tight">{TITLE}</h1>
           <p className="mt-1 text-sm text-fg-2">{LEDE}</p>
         </div>
       )}
@@ -111,12 +122,13 @@ export function NewVenueForm({ inSheet = false }: { inSheet?: boolean }) {
           ))}
         </div>
       </fieldset>
-      <Field label="WhatsApp number for bookings" htmlFor="vp" hint="Players use it to reach you. You can change it later."><Input id="vp" type="tel" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="097…" /></Field>
+      <Chips label="Deposit to confirm a booking" value={deposit} onChange={setDeposit} options={DEPOSITS} />
+      <Field label="WhatsApp number for bookings" htmlFor="vp" hint="Players message you here, and send deposits to it. You can change both later."><Input id="vp" type="tel" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="097…" /></Field>
       {error ? <Notice tone="error">{error}</Notice> : null}
       {/* In the phone sheet the button stays in reach while the form scrolls. */}
       <div className={cn('space-y-2', inSheet && SHEET_STICKY_FOOTER)}>
         <Button type="submit" size="lg" className="w-full" loading={busy}>Create venue</Button>
-        <p className="text-xs text-fg-3">Peak prices, deposits, mobile-money payments and staff can be set up next.</p>
+        <p className="text-xs text-fg-3">Peak prices, automatic mobile-money payments and staff can be set up next.</p>
       </div>
     </form>
   );

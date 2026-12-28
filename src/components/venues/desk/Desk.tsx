@@ -3,7 +3,8 @@
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Ban, Check, ExternalLink, Repeat, Settings2, Trophy, X } from 'lucide-react';
+import { Ban, Check, Dumbbell, ExternalLink, Repeat, Trophy, X } from 'lucide-react';
+import { can } from '@/lib/access';
 import { Button, ButtonLink } from '@/components/ui/button';
 import { EmptyState, Notice, Skeleton } from '@/components/ui/notice';
 import { api, ApiError } from '@/lib/client/api';
@@ -14,6 +15,7 @@ import { formatKwacha, rateAt } from '@/lib/venues/pricing';
 import { fmtDate, fmtMinutes, fmtRange, localToUtc } from '@/lib/venues/time';
 import { hoursFor } from '@/lib/venues/availability';
 import { FREED_STATUSES, type Interval } from '@/lib/venues/types';
+import { featuresOf } from '@/lib/venues/members';
 import { DateStrip } from '../DateStrip';
 import { VenueThumb } from '../VenueHero';
 import { useVenueLive } from '../useVenueLive';
@@ -24,20 +26,26 @@ const BookingSheet = dynamic(() => import('./BookingSheet'), { ssr: false });
 const BlockSheet = dynamic(() => import('./BlockSheet'), { ssr: false });
 const SeriesSheet = dynamic(() => import('./SeriesSheet'), { ssr: false });
 const RegularsSheet = dynamic(() => import('./RegularsSheet'), { ssr: false });
+const CheckIn = dynamic(() => import('./CheckIn'), { ssr: false });
+const ClassSheet = dynamic(() => import('./ClassSheet'), { ssr: false });
+const NewClassSheet = dynamic(() => import('./NewClassSheet'), { ssr: false });
 
 type Open =
   | { kind: 'walkin'; courtId: string; start: number }
   | { kind: 'booking'; id: string }
   | { kind: 'block' }
   | { kind: 'series' }
+  | { kind: 'class' }
   | { kind: 'regulars'; seriesId: string | null }
   | null;
 
-export function Desk({ venue, today, dates, welcome }: { venue: DeskVenue; today: string; dates: string[]; welcome: boolean }) {
+/** The staff view of a venue. `today` mode is the Today tab (requests and takings); `calendar` mode pages through days. */
+export function Desk({ venue, today, dates, welcome = false, mode }: { venue: DeskVenue; today: string; dates: string[]; welcome?: boolean; mode: 'today' | 'calendar' }) {
   const { status, user } = useRequiredSession();
   const [date, setDate] = useState(today);
   const [data, setData] = useState<DeskData | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [denied, setDenied] = useState(false);
   const [court, setCourt] = useState(venue.courts.find((c) => c.active)?.id ?? '');
   const [open, setOpen] = useState<Open>(null);
   const [now, setNow] = useState(Date.now());
@@ -47,7 +55,9 @@ export function Desk({ venue, today, dates, welcome }: { venue: DeskVenue; today
       setData(await api<DeskData>(`/api/venues/${venue.id}/desk?date=${date}`));
       setError(null);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Couldn’t load the calendar. Check your connection.');
+      // The server decides who is staff (owner, organisation member or an old staff list).
+      if (err instanceof ApiError && (err.status === 403 || err.status === 401)) setDenied(true);
+      else setError(err instanceof ApiError ? err.message : 'Couldn’t load the calendar. Check your connection.');
     }
   }, [venue.id, date]);
 
@@ -63,11 +73,11 @@ export function Desk({ venue, today, dates, welcome }: { venue: DeskVenue; today
   useVenueLive(venue.id, date, () => void load());
 
   const courts = venue.courts.filter((c) => c.active).sort((a, b) => a.order - b.order);
+  const features = featuresOf(venue);
   const byId = useMemo(() => new Map((data?.bookings ?? []).map((b) => [b.id, b])), [data]);
-  const allIds = [venue.ownerId, ...(venue.managerIds ?? []), ...(venue.staffIds ?? [])];
 
   if (status === 'unknown') return <Skeleton className="h-40" />;
-  if (!user || !allIds.includes(user.uid)) {
+  if (!user || denied) {
     return (
       <EmptyState title="Only venue staff can open the desk." action={<Link href={`/login?next=/venues/${venue.slug}/desk`} className="text-sm underline underline-offset-4">Sign in as staff</Link>}>
         Ask the owner for a staff invite link.
@@ -79,8 +89,6 @@ export function Desk({ venue, today, dates, welcome }: { venue: DeskVenue; today
   const hours = hoursFor(venue, date);
   const totalSlots = hours ? courts.length * Math.floor((hours.close - hours.open) / venue.slotMinutes) : 0;
   const bookedSlots = active.filter((b) => b.status !== 'pending').reduce((a, b) => a + (b.endMin - b.startMin) / venue.slotMinutes, 0);
-  const expected = active.filter((b) => b.status !== 'pending').reduce((a, b) => a + b.price, 0);
-  const collected = (data?.bookings ?? []).reduce((a, b) => a + b.paid, 0);
   const selected = open?.kind === 'booking' ? (byId.get(open.id) ?? data?.requests.find((r) => r.id === open.id) ?? null) : null;
   const done = () => { setOpen(null); void load(); };
 
@@ -90,14 +98,14 @@ export function Desk({ venue, today, dates, welcome }: { venue: DeskVenue; today
         <div className="flex min-w-0 items-center gap-3">
           {venue.photos?.[0] ? <VenueThumb venueId={venue.id} photo={venue.photos[0]} fallback={null} size={40} /> : null}
           <div className="min-w-0">
-            <p className="text-xs font-medium text-fg-3">Desk</p>
-            <h1 className="truncate text-xl font-semibold">{venue.name}</h1>
+            <p className="text-xs font-medium text-fg-3">{venue.name}</p>
+            <h1 className="page-title">{mode === 'today' ? 'Today' : 'Calendar'}</h1>
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button size="sm" variant="secondary" onClick={() => setOpen({ kind: 'block' })}><Ban size={16} strokeWidth={1.5} aria-hidden /> Block time</Button>
+          {features.classes && data && can(data.role, 'settings') ? <Button size="sm" variant="secondary" onClick={() => setOpen({ kind: 'class' })}><Dumbbell size={16} strokeWidth={1.5} aria-hidden /> Add class</Button> : null}
           <Button size="sm" variant="secondary" onClick={() => setOpen({ kind: 'regulars', seriesId: null })}><Repeat size={16} strokeWidth={1.5} aria-hidden /> Regulars</Button>
-          {data && data.role !== 'staff' ? <ButtonLink href={`/venues/${venue.slug}/manage`} size="sm" variant="secondary"><Settings2 size={16} strokeWidth={1.5} aria-hidden /> Manage</ButtonLink> : null}
           <ButtonLink href={`/venues/${venue.slug}`} size="sm" variant="ghost"><ExternalLink size={16} strokeWidth={1.5} aria-hidden /> Public page</ButtonLink>
         </div>
       </header>
@@ -109,7 +117,9 @@ export function Desk({ venue, today, dates, welcome }: { venue: DeskVenue; today
         </Notice>
       ) : null}
 
-      {data?.requests.length ? (
+      {mode === 'today' && features.checkIn ? <CheckIn venueId={venue.id} /> : null}
+
+      {mode === 'today' && data?.requests.length ? (
         <section aria-label="Requests" className="rounded-md border border-accent/50">
           <h2 className="flex h-9 items-center justify-between border-b border-border bg-accent-soft px-3 text-sm">
             <span className="font-semibold">Requests ({data.requests.length})</span><span className="text-xs text-fg-2">Accept before the hold runs out</span>
@@ -120,13 +130,21 @@ export function Desk({ venue, today, dates, welcome }: { venue: DeskVenue; today
         </section>
       ) : null}
 
-      <DateStrip dates={dates.includes(date) ? dates : [...dates, date].sort()} value={date} onChange={setDate} today={today} />
+      {mode === 'calendar' ? <DateStrip dates={dates.includes(date) ? dates : [...dates, date].sort()} value={date} onChange={setDate} today={today} /> : null}
 
-      <div className="grid grid-cols-3 divide-x divide-border rounded-md border border-border text-center">
+      {mode === 'today' ? <div className="grid grid-cols-3 divide-x divide-border rounded-md border border-border text-center">
         <Stat label="Booked" value={`${bookedSlots}/${totalSlots}`} />
-        <Stat label="Expected" value={formatKwacha(expected)} />
-        <Stat label="Collected" value={formatKwacha(collected)} />
-      </div>
+        {!data ? (
+          <div className="col-span-2" aria-hidden />
+        ) : data.summary.kind === 'cash' ? (
+          <div className="col-span-2"><Stat label="Cash you took" value={formatKwacha(data.summary.cashTaken)} /></div>
+        ) : (
+          <>
+            <Stat label="Due today" value={formatKwacha(data.summary.expected)} />
+            <Stat label="Paid so far" value={formatKwacha(data.summary.collected)} />
+          </>
+        )}
+      </div> : null}
 
       {error ? <Notice tone="error" action={<Button size="sm" variant="secondary" onClick={() => void load()}>Try again</Button>}>{error}</Notice> : null}
 
@@ -180,7 +198,9 @@ export function Desk({ venue, today, dates, welcome }: { venue: DeskVenue; today
       {open?.kind === 'walkin' && data ? (
         <WalkInSheet venue={venue} date={date} courtId={open.courtId} start={open.start} intervals={liveIntervals(data.day.busy[open.courtId], now)} onClose={() => setOpen(null)} onDone={done} />
       ) : null}
-      {open?.kind === 'booking' && selected ? (
+      {open?.kind === 'booking' && selected?.kind === 'class' ? (
+        <ClassSheet venue={venue} booking={selected} role={data!.role} onClose={() => setOpen(null)} onChanged={() => void load()} onDone={done} />
+      ) : open?.kind === 'booking' && selected ? (
         <BookingSheet venue={venue} booking={selected} role={data!.role} dayBookings={data?.bookings ?? []} onClose={() => setOpen(null)} onDone={done}
           onOpenSeries={(seriesId) => setOpen({ kind: 'regulars', seriesId })} />
       ) : null}
@@ -188,6 +208,7 @@ export function Desk({ venue, today, dates, welcome }: { venue: DeskVenue; today
         <RegularsSheet venue={venue} seriesId={open.seriesId} onClose={() => setOpen(null)} onChanged={() => void load()} onNew={() => setOpen({ kind: 'series' })}
           onOpenSession={(d, id) => { setDate(d); setOpen({ kind: 'booking', id }); }} />
       ) : null}
+      {open?.kind === 'class' ? <NewClassSheet venue={venue} date={date} onClose={() => setOpen(null)} onDone={done} /> : null}
       {open?.kind === 'block' ? <BlockSheet venue={venue} date={date} onClose={() => setOpen(null)} onDone={done} /> : null}
       {open?.kind === 'series' ? <SeriesSheet venue={venue} date={date} onClose={() => setOpen(null)} onDone={done} /> : null}
     </div>
@@ -296,7 +317,7 @@ function Timeline({ venue, date, courtId, intervals, bookings, now, onFree, onBo
           className={cn(
             'flex w-full flex-col items-start justify-center rounded border px-3 py-1.5 text-left text-sm',
             // Same key as the venue pitch: booked is solid, free is dashed, waiting on a deposit is hatched.
-            hit.k === 'booking' && (b?.status === 'awaiting_payment'
+            b?.kind === 'class' ? 'border-accent/60 bg-accent-soft' : hit.k === 'booking' && (b?.status === 'awaiting_payment'
               ? 'border-border-strong bg-[repeating-linear-gradient(135deg,var(--surface)_0_6px,var(--hover)_6px_12px)]'
               : 'border-border-strong bg-surface'),
             hit.k === 'hold' && 'border-dashed border-accent/70 bg-[repeating-linear-gradient(135deg,transparent_0_6px,var(--accent-soft)_6px_12px)]',
@@ -310,7 +331,7 @@ function Timeline({ venue, date, courtId, intervals, bookings, now, onFree, onBo
           </span>
           <span className="flex w-full items-center gap-1.5 truncate font-medium">
             {b?.seriesId ? <Repeat size={12} strokeWidth={2} aria-label="Regular booking" className="shrink-0 text-fg-3" /> : null}
-            <span className="truncate">{hit.k === 'fixture' ? hit.label : b ? b.customerName : hit.label ?? 'Booked'}</span>
+            <span className="truncate">{hit.k === 'fixture' ? hit.label : b?.class ? `${b.class.name} · ${b.class.attendees.length}/${b.class.spots}` : b ? b.customerName : hit.label ?? 'Booked'}</span>
           </span>
           {b?.fixture ? <span className="flex w-full items-center gap-1 truncate text-xs text-accent-text"><Trophy size={12} aria-hidden className="shrink-0" /> {b.fixture.label}</span> : null}
           {b && b.kind === 'booking' ? (

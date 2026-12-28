@@ -13,7 +13,7 @@ interface Result { id: string; slug: string; name: string }
 const SHORTCUTS: [string, string][] = [
   ['⌘ K', 'Open command menu'],
   ['C', 'Create a competition'],
-  ['G then H / B / V / Y', 'Go to Home, Browse, Venues, Yours'],
+  ['G then H / M / B / F', 'Go to Home, Matches, Bookings, Following'],
   ['J / K', 'Move down / up a list'],
   ['Enter', 'Open the selected row'],
   ['E', 'Enter result for the selected match'],
@@ -47,7 +47,7 @@ export default function CommandMenu() {
       const key = e.key.toLowerCase();
       if (pendingG.current) {
         pendingG.current = false;
-        const dest = { h: '/', b: '/competitions', v: '/venues', y: '/dashboard' }[key];
+        const dest = { h: '/dashboard', m: '/matches', b: '/bookings', f: '/following', o: '/organise' }[key];
         if (dest) { e.preventDefault(); router.push(dest); }
         return;
       }

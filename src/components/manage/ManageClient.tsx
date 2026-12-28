@@ -70,7 +70,7 @@ export function ManageClient({ competition: c, participants, counts, share, open
     <div>
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold">Manage</h1>
+          <h1 className="font-display text-xl font-bold tracking-tight">Manage</h1>
           <p className="text-sm text-fg-2">{FORMAT_LABEL[c.format]} · {participants.filter((p) => !p.pending).length} players{c.status !== 'draft' ? ` · ${counts.done}/${counts.total} matches played` : ''}</p>
         </div>
         <ShareButton info={share} open={shareOpen} onOpenChange={setShareOpen} />

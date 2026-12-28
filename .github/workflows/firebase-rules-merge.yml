@@ -14,6 +14,11 @@ jobs:
         with:
           node-version: 20
       - run: echo '${{ secrets.FIREBASE_SERVICE_ACCOUNT_AMANGALO_APP }}' > "$RUNNER_TEMP/sa.json"
-      - run: npx firebase-tools@13 deploy --only firestore,database --project amangalo-app --non-interactive
+      # Separate steps: a problem with one database must not hold back the other's rules and indexes.
+      - run: npx firebase-tools@13 deploy --only firestore --project amangalo-app --non-interactive
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/sa.json
+      - if: ${{ !cancelled() }}
+        run: npx firebase-tools@13 deploy --only database --project amangalo-app --non-interactive
         env:
           GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/sa.json

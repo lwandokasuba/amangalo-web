@@ -2,17 +2,17 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Linear-style neutral layers with Amangalo gold as the only accent. */
+/* Neutral layers with Amangalo gold as the only accent. Hairlines are 3:1 or better against the page. */
 :root,
 [data-theme='dark'] {
   color-scheme: dark;
   --bg: #0b0b0c;
-  --surface: #131315;
+  --surface: #151517;
   --elevated: #1a1a1d;
   --hover: #1f1f23;
-  --border: #26262b;
-  --border-strong: #34343a;
-  --border-control: #62626b;
+  --border: #2e2e34;
+  --border-strong: #3f3f46;
+  --border-control: #63636b;
   --text: #f4f4f5;
   --text-2: #a1a1aa;
   --text-3: #8a8a93;
@@ -33,9 +33,9 @@
   --surface: #f6f6f7;
   --elevated: #ffffff;
   --hover: #efeff1;
-  --border: #e4e4e7;
-  --border-strong: #d4d4d8;
-  --border-control: #8a8a93;
+  --border: #d4d4d8;
+  --border-strong: #c4c4cc;
+  --border-control: #71717a;
   --text: #18181b;
   --text-2: #52525b;
   --text-3: #63636b;
@@ -44,19 +44,21 @@
   --accent-fg: #18181b;
   --accent-soft: rgba(229, 165, 10, 0.16);
   --accent-text: #8a6100;
-  --live: #c62a2f;
+  --live: #c62828;
   --success: #18794e;
   --warning: #9a4c00;
   --info: #0b68cb;
 }
 
 :root {
-  --font-sans: var(--font-inter, ''), Roboto, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-sans: var(--font-figtree, ''), Roboto, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-heading: var(--font-bricolage, ''), var(--font-sans);
 }
 
 /* Lite mode: no webfont, no motion. */
 [data-lite='1'] {
   --font-sans: Roboto, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-heading: var(--font-sans);
 }
 
 @layer base {
@@ -80,7 +82,6 @@
   }
   body {
     @apply bg-bg font-sans text-base text-fg antialiased;
-    font-feature-settings: 'cv11', 'ss01';
   }
   @screen lg {
     body {
@@ -124,6 +125,10 @@
   /* Section headings: sentence case, no tracked capitals (SectionTitle uses it too). */
   .section-title {
     @apply text-sm font-semibold text-fg;
+  }
+  /* One per page: the screen's name in the display face. */
+  .page-title {
+    @apply truncate font-display text-xl font-bold tracking-tight text-fg;
   }
 }
 

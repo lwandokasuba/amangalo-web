@@ -13,7 +13,7 @@ import { hoursFor } from '@/lib/venues/availability';
 import { formatKwacha } from '@/lib/venues/pricing';
 import { fmtDate, fmtMinutes, fmtRange, WEEKDAYS } from '@/lib/venues/time';
 import type { Series, Venue } from '@/lib/venues/types';
-import { STATUS_TEXT } from '../BookingPage';
+import { STATUS_TEXT } from '../statusText';
 import { METHOD_LABEL } from './shared';
 import type { DeskBooking } from './types';
 

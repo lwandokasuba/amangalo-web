@@ -14,8 +14,8 @@ import '@/components/landing/landing.css';
 export const revalidate = 60;
 
 export const metadata: Metadata = {
-  title: { absolute: 'Amangalo · Leagues, live scores and court bookings in Zambia' },
-  description: 'Run your league from your phone: fixtures, tables, live scores and court bookings for Zambian sport. Free, and nothing to install.',
+  title: { absolute: 'Amangalo · Court bookings, leagues and live scores in Zambia' },
+  description: 'See free courts and prices, book with friends, or fill the court you own. Leagues and live scores too. Free, and nothing to install.',
 };
 
 /** A sample table, so a visitor sees what their league will look like. Fictional teams; labelled as a sample. */
@@ -75,16 +75,44 @@ export default async function LandingPage() {
         <section className="lp-hero" aria-labelledby="hero-title">
           <div className="container">
             <div className="copy">
-              <h1 id="hero-title">Run your league from your phone</h1>
-              <p className="lead">Fixtures, tables, live scores and court bookings for sport in Zambia.</p>
+              <h1 id="hero-title">Book a court, or fill the one you own</h1>
+              <p className="lead">See free hours and prices, book with friends, and stop double bookings. Made for sport in Zambia.</p>
               <div className="actions">
-                <SignedOut><Link href="/register" className="btn btn--primary">Create a free account</Link></SignedOut>
-                <SignedIn><Link href="/competitions/new" className="btn btn--primary">Create a competition</Link></SignedIn>
+                <Link href="/venues" className="btn btn--primary">I want to play</Link>
+                <Link href="/venues/new" className="btn btn--secondary">I own a court</Link>
                 <JoinCodeForm classes={{ form: 'lp-join', input: 'lp-join-input', button: 'btn btn--secondary' }} submitLabel="Join" />
                 <small>Free. Nothing to install.</small>
               </div>
             </div>
             <HairlineBooking className="lp-board" />
+          </div>
+        </section>
+
+        <section className="lp-section" aria-labelledby="courts-title">
+          <div className="container lp-split lp-split--wide">
+            <figure className="lp-capture">
+              <Image src="/landing/free-slots.webp" width={720} height={1100} sizes="(max-width: 960px) 100vw, 360px" alt="A venue’s booking page in Amangalo: tomorrow’s free slots for two futsal courts and a basketball court, priced K250 to K300." />
+              <figcaption>A venue’s booking page, as players see it.</figcaption>
+            </figure>
+            <div className="copy">
+              <h2 id="courts-title">Book a court near you</h2>
+              <p className="lead">See free slots and prices live, then pay the deposit by MTN, Airtel or Zamtel.</p>
+              <Link href="/venues" className="btn btn--secondary">Find a court</Link>
+            </div>
+          </div>
+        </section>
+
+        <section className="lp-section" aria-labelledby="venue-title">
+          <div className="container">
+            <div className="lp-head">
+              <h2 id="venue-title">Run your venue from one desk</h2>
+            </div>
+            <ol className="lp-stages">
+              <li><h3>List your venue</h3><p>Courts, prices and hours, in a minute.</p></li>
+              <li><h3>Take requests</h3><p>Accept before the hold runs out.</p></li>
+              <li><h3>Get paid</h3><p>Deposits go to your own mobile-money account.</p></li>
+            </ol>
+            <Link href="/venues/new" className="btn btn--secondary">List your venue</Link>
           </div>
         </section>
 
@@ -127,34 +155,6 @@ export default async function LandingPage() {
           </div>
         </section>
 
-        <section className="lp-section" aria-labelledby="courts-title">
-          <div className="container lp-split lp-split--wide">
-            <figure className="lp-capture">
-              <Image src="/landing/free-slots.webp" width={720} height={1100} sizes="(max-width: 960px) 100vw, 360px" alt="A venue’s booking page in Amangalo: tomorrow’s free slots for two futsal courts and a basketball court, priced K250 to K300." />
-              <figcaption>A venue’s booking page, as players see it.</figcaption>
-            </figure>
-            <div className="copy">
-              <h2 id="courts-title">Book a court near you</h2>
-              <p className="lead">See free slots and prices live, then pay the deposit by MTN, Airtel or Zamtel.</p>
-              <Link href="/venues" className="btn btn--secondary">Find a court</Link>
-            </div>
-          </div>
-        </section>
-
-        <section className="lp-section" aria-labelledby="venue-title">
-          <div className="container">
-            <div className="lp-head">
-              <h2 id="venue-title">Run your venue from one desk</h2>
-                          </div>
-            <ol className="lp-stages">
-              <li><h3>List your venue</h3><p>Courts, prices and hours, in a minute.</p></li>
-              <li><h3>Take requests</h3><p>Accept before the hold runs out.</p></li>
-              <li><h3>Get paid</h3><p>Deposits go to your own mobile-money account.</p></li>
-            </ol>
-            <Link href="/venues/new" className="btn btn--secondary">List your venue</Link>
-          </div>
-        </section>
-
         {live.length ? (
           <section className="lp-section" aria-labelledby="live-title">
             <div className="container">
@@ -186,9 +186,9 @@ export default async function LandingPage() {
 
         <section className="lp-section lp-close" aria-labelledby="close-title">
           <div className="container">
-            <h2 id="close-title">Your league, on every phone</h2>
+            <h2 id="close-title">Your next game starts here</h2>
             <SignedOut><Link href="/register" className="btn btn--primary">Create a free account</Link></SignedOut>
-            <SignedIn><Link href="/dashboard" className="btn btn--primary">Go to your competitions</Link></SignedIn>
+            <SignedIn><Link href="/dashboard" className="btn btn--primary">Go to your games</Link></SignedIn>
           </div>
         </section>
       </main>

@@ -16,6 +16,7 @@ import { cn } from '@/lib/cn';
 import { byeCount, parseNames } from '@/lib/formats';
 import { FORMAT_DESCRIPTION, FORMAT_LABEL, FORMATS, LIMITS, type Format, type Settings } from '@/lib/models';
 import { settingsFor, templateById, TEMPLATES } from '@/lib/templates';
+import { refreshSpaces } from '@/lib/client/spaces';
 
 interface Draft {
   step: 1 | 2 | 3;
@@ -103,6 +104,7 @@ export function CreateFlow({ initialFormat, initialTemplate, venueId, inSheet = 
       if (venueId) await api(`/api/competitions/${res.id}/venue`, { body: { venueId } }).catch(() => undefined);
       track('competition_created', { format, ms: Date.now() - started.current, players: names.length, template: draft.templateId ?? 'none' });
       store.remove(KEYS.draft);
+      refreshSpaces();
       router.push(`/competitions/${res.slug}/manage?share=1`);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not create the competition. Check your connection and try again.');
@@ -122,7 +124,7 @@ export function CreateFlow({ initialFormat, initialTemplate, venueId, inSheet = 
         ) : null}
         <div className="min-w-0 flex-1">
           <p className="text-xs font-medium text-fg-3">Step {draft.step} of 3</p>
-          <h1 className="text-xl font-semibold">{stepTitle}</h1>
+          <h1 className="font-display text-xl font-bold tracking-tight">{stepTitle}</h1>
         </div>
         <ol className="flex gap-1" aria-hidden>
           {[1, 2, 3].map((s) => <li key={s} className={cn('h-1.5 w-6 rounded-full', s <= draft.step ? 'bg-accent' : 'bg-border-strong')} />)}

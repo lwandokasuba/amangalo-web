@@ -105,7 +105,7 @@ function Details({ content }: { content: HeroContent }) {
   return (
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div className="min-w-0">
-        <h1 className="text-xl font-semibold lg:text-2xl">{content.title}</h1>
+        <h1 className="font-display text-xl font-bold tracking-tight lg:text-2xl">{content.title}</h1>
         <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-fg-2">
           {content.badge}
           <span className="inline-flex items-center gap-1"><MapPin size={14} strokeWidth={1.5} aria-hidden />{content.address}</span>

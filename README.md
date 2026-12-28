@@ -98,6 +98,7 @@ With `NEXT_PUBLIC_USE_EMULATORS=1` the browser talks to the emulators, and the `
 | `npm run e2e` | Playwright flows against a running `next start` with emulators (and `PAYMENTS_FAKE=1`). Competitions: create, share, live scores, knockout to champion, leaderboard, join/report/confirm/dispute, account linking, Lite mode, themes, offline, OG image. Venues: create venue, deposit and payments setup, walk-in, concurrent double-booking (one 201, one 409), player request, accept, MoMo deposit, signed/forged webhook, hold expiry via cron, power-cut block, fixture auto-scheduling. Flexible bookings (`e2e/flexible.cjs`): 26-week company bookings, block payments, moving a whole series, player reschedule, staff and team-to-team swaps, league matches in teams' slots. Screenshots go to `e2e/screenshots/` |
 | `npm run lint` / `npm run typecheck` | ESLint (`next/core-web-vitals`) and `tsc` |
 | `npm run analyze` | Production build with the bundle analyzer |
+| `node scripts/pilot-report.mjs --project ID --venue SLUG` | Weekly pilot numbers for one venue: where bookings came from, how fast requests were answered, deposits and no-shows. Read only |
 
 ## Configuration
 

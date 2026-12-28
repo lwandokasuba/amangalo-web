@@ -12,8 +12,28 @@ import { signOut } from '@/lib/client/session';
 import { KEYS, store } from '@/lib/client/storage';
 import { applyLite, applyTheme, type ThemePref } from '@/lib/client/theme';
 import { cn } from '@/lib/cn';
+import { useSpaces } from '@/lib/client/spaces';
+import { SPACE_LABEL, spaceHome } from '@/lib/spaces';
+import { AddSpaceLinks } from '@/components/shell/AddSpace';
+import Link from 'next/link';
 
 interface Profile { displayName: string; firstName: string; lastName: string; phone: string; city: string; country: string; email: string | null; isAnonymous: boolean }
+
+/** The spaces this person has, and plain-word ways to add the others ("Run a league", "List your venue"). */
+function SpacesSection() {
+  const { info } = useSpaces();
+  return (
+    <section className="space-y-2 border-t border-border pt-6">
+      <h2 className="section-title">Your spaces</h2>
+      <ul className="flex flex-wrap gap-2">
+        {info.spaces.map((s) => (
+          <li key={s}><Link href={spaceHome(s, info.venues)} className="inline-flex h-11 items-center rounded-full border border-border-strong px-4 text-sm hover:bg-hover">{SPACE_LABEL[s]}</Link></li>
+        ))}
+      </ul>
+      <AddSpaceLinks spaces={info.spaces} className="-mx-3" />
+    </section>
+  );
+}
 
 function DevicePrefs() {
   const [theme, setTheme] = useState<ThemePref>('system');
@@ -58,14 +78,16 @@ export function ProfileClient() {
     return (
       <div className="mx-auto max-w-sm space-y-6 pt-4">
         <div>
-          <h1 className="text-xl font-semibold">Profile</h1>
+          <h1 className="font-display text-xl font-bold tracking-tight">Profile</h1>
           <p className="mt-1 text-sm text-fg-2">You don’t need an account to follow or create competitions. Sign in to keep them on every phone.</p>
         </div>
         <div className="flex gap-2">
           <ButtonLink href="/login">Sign in</ButtonLink>
           <ButtonLink href="/register" variant="secondary">Create account</ButtonLink>
         </div>
-        <DevicePrefs />
+        <SpacesSection />
+
+      <DevicePrefs />
       </div>
     );
   }
@@ -91,7 +113,7 @@ export function ProfileClient() {
   return (
     <div className="mx-auto max-w-[640px] space-y-8">
       <div>
-        <h1 className="text-xl font-semibold">Profile</h1>
+        <h1 className="font-display text-xl font-bold tracking-tight">Profile</h1>
         <p className="mt-1 text-sm text-fg-2">{user.isAnonymous ? 'You’re using Amangalo as a guest on this phone.' : user.email}</p>
       </div>
 
@@ -116,6 +138,8 @@ export function ProfileClient() {
           <Button type="submit" loading={busy === 'save'}>Save profile</Button>
         </form>
       ) : null}
+
+      <SpacesSection />
 
       <DevicePrefs />
 

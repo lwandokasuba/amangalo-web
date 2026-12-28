@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   bookingIcs, courtSlots, depositFor, expandWeekly, findConflict, localToUtc, normalizePhone, overlaps, placeFixtures,
-  priceBooking, priceRange, SlotError, utcToLocal, validateSlot, weekday, type DayDoc, type FixtureInput, type Venue,
+  holdIsLive, priceBooking, priceRange, SlotError, utcToLocal, validateSlot, weekday, type DayDoc, type FixtureInput, type Venue,
 } from '@/lib/venues';
 
 const TZ = 'Africa/Lusaka';
@@ -54,6 +54,14 @@ describe('intervals', () => {
     const list = [{ s: 600, e: 660, k: 'hold' as const, ref: 'h', until: 1000 }];
     expect(findConflict(list, { s: 600, e: 660 }, 999)).not.toBeNull();
     expect(findConflict(list, { s: 600, e: 660 }, 1001)).toBeNull();
+  });
+});
+
+describe('holdIsLive', () => {
+  it('a request stops counting once its hold runs out', () => {
+    expect(holdIsLive({ holdExpiresAt: 1000 }, 999)).toBe(true);
+    expect(holdIsLive({ holdExpiresAt: 1000 }, 1000)).toBe(false);
+    expect(holdIsLive({ holdExpiresAt: null }, 1000)).toBe(true);
   });
 });
 

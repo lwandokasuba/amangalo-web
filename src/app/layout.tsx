@@ -1,15 +1,19 @@
 import type { Metadata, Viewport } from 'next';
-import { Inter, Saira_Condensed } from 'next/font/google';
+import { Bricolage_Grotesque, Figtree, Saira_Condensed } from 'next/font/google';
 import { ClientChrome } from '@/components/shell/ClientChrome';
 import { OG_BASE, SITE_NAME, SITE_URL } from '@/lib/site';
 import './globals.css';
 
-const inter = Inter({
+/** Body text: Figtree (variable, so one file covers 400 to 700). */
+const figtree = Figtree({
   subsets: ['latin'],
   display: 'swap',
   preload: false, // never spend a phone's data on the font before content
-  variable: '--font-inter',
+  variable: '--font-figtree',
 });
+
+/** Page titles and the space switch: Bricolage Grotesque, one weight. */
+const bricolage = Bricolage_Grotesque({ subsets: ['latin'], weight: '700', display: 'swap', preload: false, variable: '--font-bricolage' });
 
 /** The landing page's display face (one weight). Declared here so its variable reaches :root, where landing.css reads it. */
 const saira = Saira_Condensed({ subsets: ['latin'], weight: '800', display: 'swap', preload: false, variable: '--font-saira' });
@@ -43,7 +47,7 @@ const bootScript = `(function(){try{var d=document.documentElement,t=localStorag
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" data-theme="dark" className={`${inter.variable} ${saira.variable}`} suppressHydrationWarning>
+    <html lang="en" data-theme="dark" className={`${figtree.variable} ${bricolage.variable} ${saira.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: bootScript }} />
       </head>

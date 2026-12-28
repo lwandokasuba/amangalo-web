@@ -38,7 +38,7 @@ export default async function BrowsePage({ searchParams }: Props) {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-xl font-semibold">Competitions</h1>
+      <h1 className="font-display text-xl font-bold tracking-tight">Competitions</h1>
       <form action="/competitions" className="relative">
         <Search size={16} strokeWidth={1.5} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-fg-3" />
         <label htmlFor="q" className="sr-only">Search competitions</label>

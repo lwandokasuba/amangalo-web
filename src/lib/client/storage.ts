@@ -24,6 +24,14 @@ export const store = {
       /* ignore */
     }
   },
+  /** Removes every key that starts with `prefix`. */
+  removePrefix(prefix: string) {
+    try {
+      Object.keys(window.localStorage).filter((k) => k.startsWith(prefix)).forEach((k) => window.localStorage.removeItem(k));
+    } catch {
+      /* ignore */
+    }
+  },
 };
 
 export const KEYS = {
@@ -34,6 +42,8 @@ export const KEYS = {
   lite: 'ama.lite',
   draft: 'ama.draft',
   outbox: 'ama.outbox',
+  /** Per venue: `ama.members.{venueId}`, the desk's offline copy. Cleared on sign-out. */
+  members: 'ama.members.',
 } as const;
 
 export interface LocalFollow {

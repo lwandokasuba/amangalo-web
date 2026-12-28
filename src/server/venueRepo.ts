@@ -18,6 +18,8 @@ export const dayRef = (id: string, date: string) => venueRef(id).collection('day
 export const bookingsRef = (id: string) => venueRef(id).collection('bookings');
 export const seriesRef = (id: string) => venueRef(id).collection('series');
 export const paymentsRef = (id: string) => venueRef(id).collection('payments');
+export const membersRef = (id: string) => venueRef(id).collection('members');
+export const checkinsRef = (id: string) => venueRef(id).collection('checkins');
 
 export const venueTag = (id: string) => `venue:${id}`;
 export const venueDayTag = (id: string, date: string) => `venue:${id}:${date}`;
