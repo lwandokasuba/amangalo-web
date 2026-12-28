@@ -176,13 +176,30 @@ export async function requestMemberMomo(caller: Caller, venueId: string, id: str
   return { paymentId, amount: plan.price };
 }
 
+const FAILED_PRECONDITION = 9;
+
+/**
+ * Member records attached to an account, across venues. The query needs the collection-group index on
+ * members.uid, which is deployed apart from the app: until it is built, this finds nothing instead of
+ * failing, so the menus and Playing home keep working.
+ */
+export async function memberDocsOf(uid: string, limit: number) {
+  try {
+    return (await adminDb.collectionGroup('members').where('uid', '==', uid).limit(limit).get()).docs;
+  } catch (err) {
+    if ((err as { code?: unknown }).code !== FAILED_PRECONDITION) throw err;
+    console.error('members.uid index is missing: deploy firestore.indexes.json', err);
+    return [];
+  }
+}
+
 /** Memberships attached to the caller's account, for Playing home. */
 export async function myMemberships(caller: Caller) {
-  const snap = await adminDb.collectionGroup('members').where('uid', '==', caller.uid).limit(10).get();
-  const venueIds = snap.docs.map((d) => d.ref.parent.parent!.id);
+  const docs = await memberDocsOf(caller.uid, 10);
+  const venueIds = docs.map((d) => d.ref.parent.parent!.id);
   if (!venueIds.length) return [];
   const venues = await adminDb.getAll(...venueIds.map((id) => venueRef(id)));
-  return snap.docs.flatMap((d, i) => {
+  return docs.flatMap((d, i) => {
     const v = venues[i].exists ? ({ ...(venues[i].data() as Venue), id: venues[i].id }) : null;
     if (!v) return [];
     const m = { ...(d.data() as Member), id: d.id };

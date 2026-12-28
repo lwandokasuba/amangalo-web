@@ -1,9 +1,12 @@
-import type { Interval } from './types';
+import type { Booking, Interval } from './types';
 
 /** Half-open [s, e) overlap: touching intervals don't conflict. */
 export function overlaps(a: { s: number; e: number }, b: { s: number; e: number }): boolean {
   return a.s < b.e && b.s < a.e;
 }
+
+/** A request or unpaid booking still holds its slot until `holdExpiresAt`; null means no time limit. */
+export const holdIsLive = (b: Pick<Booking, 'holdExpiresAt'>, now: number) => (b.holdExpiresAt ?? Infinity) > now;
 
 /** Holds stop blocking once `until` has passed. */
 export function isLive(i: Interval, now: number): boolean {

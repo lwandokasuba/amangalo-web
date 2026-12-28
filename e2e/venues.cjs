@@ -55,6 +55,7 @@ async function anonToken() {
     await owner.getByRole('button', { name: 'Basketball' }).click();
     await owner.locator('#vr').fill('300');
     await owner.locator('#vp').fill('0966000111');
+    await owner.getByRole('button', { name: 'No deposit' }).click(); // the next step sets one in Manage
     const deskReq = owner.waitForRequest((r) => /\/api\/venues\/[^/]+\/desk/.test(r.url()), { timeout: 30000 });
     await owner.getByRole('button', { name: 'Create venue' }).click();
     await owner.waitForURL(/\/desk\?welcome=1/, { timeout: 30000 });
@@ -71,7 +72,7 @@ async function anonToken() {
     await owner.locator('#dep').fill('50');
     await owner.getByRole('button', { name: 'Save rules' }).click();
     await owner.getByText('Saved.').waitFor();
-    await owner.getByRole('tab', { name: 'Payments' }).click();
+    await owner.goto(`${BASE}/venues/${slug}/money?tab=setup`);
     await owner.locator('#prov').selectOption('fake');
     await owner.locator('#key').fill('test_key_12345');
     await owner.locator('#sec').fill('whsec_test_12345');
@@ -82,8 +83,8 @@ async function anonToken() {
   });
 
   await step('Walk-in booking from the desk in three taps', async () => {
-    await owner.goto(`${BASE}/venues/${slug}/desk`);
-    await owner.getByRole('tab').nth(8).click(); // tomorrow (desk shows the past week first)
+    await owner.goto(`${BASE}/venues/${slug}/calendar`);
+    await owner.getByRole('tablist', { name: 'Day' }).getByRole('tab').nth(8).click(); // tomorrow (the calendar shows the past week first)
     // Free time is summarized into runs; open the first run to pick a slot.
     const run = owner.locator('button[aria-label*="free slots from"]:visible').first();
     await run.waitFor();
@@ -132,6 +133,8 @@ async function anonToken() {
     await player.waitForURL(/\/b\//, { timeout: 30000 });
     playerToken = decodeURIComponent(player.url().match(/\/b\/([^?]+)/)[1]);
     await player.getByText('Waiting for the venue').waitFor();
+    const wa = await player.getByRole('link', { name: 'Tell the venue on WhatsApp' }).getAttribute('href');
+    if (!wa.startsWith('https://wa.me/260966000111?text=')) throw new Error(wa);
     await shot(player, 'v04-mobile-booking-pending');
     return 'pending, slot held';
   });
@@ -165,6 +168,26 @@ async function anonToken() {
     return 'forged 403, signed 200 (idempotent)';
   });
 
+  await step('Unanswered requests stop counting once their holds run out, without the cron', async () => {
+    const t = await anonToken();
+    const date = new Date(Date.now() + 4 * 86400000).toISOString().slice(0, 10);
+    const day = await (await fetch(`${BASE}/api/venues/${venueId}/availability?date=${date}`)).json();
+    const cells = day.courts[0].slots.filter((s) => s.state === 'free');
+    const ask = async (i) => {
+      const requestId = `lock${i}${Date.now()}xxxxxxxx`;
+      const res = await fetch(`${BASE}/api/venues/${venueId}/bookings`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${t}` },
+        body: JSON.stringify({ requestId, courtId: day.courts[0].courtId, date, startMin: cells[i].start, endMin: cells[i].end, customerName: 'Patient', customerPhone: '0955000444', source: 'online' }) });
+      return { requestId, status: res.status };
+    };
+    const [a, b, blocked] = [await ask(0), await ask(1), await ask(2)];
+    const bookings = db.collection('venues').doc(venueId).collection('bookings');
+    for (const r of [a, b]) await bookings.doc(r.requestId).update({ holdExpiresAt: Date.now() - 1000 });
+    const later = await ask(3);
+    const codes = [a, b, blocked, later].map((r) => r.status).join(',');
+    if (codes !== '201,201,400,201') throw new Error(codes);
+    return 'third request refused, then allowed';
+  });
+
   await step('Expired hold frees the slot after the cron runs', async () => {
     const p2 = await playerCtx.newPage();
     await (await browser.newContext(mobile)).close();
@@ -195,8 +218,8 @@ async function anonToken() {
   });
 
   await step('Power cut: block the day, see affected bookings, cancel and message them', async () => {
-    await owner.goto(`${BASE}/venues/${slug}/desk`);
-    await owner.getByRole('tab').nth(8).click(); // tomorrow, where the walk-in and the player's booking are
+    await owner.goto(`${BASE}/venues/${slug}/calendar`);
+    await owner.getByRole('tablist', { name: 'Day' }).getByRole('tab').nth(8).click(); // tomorrow, where the walk-in and the player's booking are
     await owner.getByText('Kalingalinga FC').first().waitFor();
     await owner.getByRole('button', { name: 'Block time' }).click();
     const d = owner.getByRole('dialog');

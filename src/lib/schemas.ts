@@ -106,6 +106,11 @@ export const priceRuleSchema = z.object({
 
 const hoursSchema = z.array(z.object({ open: minute, close: minute }).refine((h) => h.close > h.open, 'close must be after open').nullable()).length(7);
 
+const depositRule = z.union([
+  z.object({ kind: z.literal('percent'), value: z.number().min(1).max(100) }),
+  z.object({ kind: z.literal('fixed'), value: kwacha }),
+]);
+
 export const createVenueSchema = z.object({
   name: z.string().trim().min(2).max(60),
   area: z.string().trim().max(60).default(''),
@@ -116,6 +121,7 @@ export const createVenueSchema = z.object({
   rate: kwacha,
   hours: hoursSchema,
   phone: phone.default(''),
+  deposit: depositRule.nullable().default(null),
 });
 
 const planSchema = z.object({
@@ -145,10 +151,7 @@ export const updateVenueSchema = z.object({
   holdMinutes: z.number().int().min(15).max(24 * 60).optional(),
   advanceDays: z.number().int().min(1).max(90).optional(),
   cancelCutoffHours: z.number().int().min(0).max(168).optional(),
-  deposit: z.union([
-    z.object({ kind: z.literal('percent'), value: z.number().min(1).max(100) }),
-    z.object({ kind: z.literal('fixed'), value: kwacha }),
-  ]).nullable().optional(),
+  deposit: depositRule.nullable().optional(),
   payTo: z.string().trim().max(80).optional(),
   visibility: z.enum(['public', 'unlisted']).optional(),
   status: z.enum(['active', 'paused']).optional(),
